@@ -46,6 +46,11 @@ def main() -> None:
                     break
                 answer = {key: value for key, value in decision.items() if key not in ("at", "optional")}
                 view = client.post(f"/workflows/{workflow_id}/resume", json=answer).raise_for_status().json()
+                while view["status"] == "running":
+                    if time.monotonic() > deadline:
+                        raise TimeoutError(f"workflow {workflow_id} still {view['status']} after {args.timeout:.0f}s")
+                    time.sleep(0.5)
+                    view = client.get(f"/workflows/{workflow_id}").raise_for_status().json()
 
             history = client.get(f"/workflows/{workflow_id}/history").raise_for_status().json()
             if history["checkpoint_count"] < 2:

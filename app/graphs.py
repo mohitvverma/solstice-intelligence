@@ -13,7 +13,6 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 from langgraph.prebuilt.tool_node import ToolInvocationError
-from langgraph.runtime import Runtime
 from langgraph.types import Command, TimeoutPolicy
 from loguru import logger
 
@@ -267,17 +266,13 @@ def create_graph(checkpointer: BaseCheckpointSaver) -> CompiledStateGraph:
         )
     )
 
-    async def ainvoke_model(
-        state: WorkflowState, runtime: Runtime[WorkflowDependencies]
-    ) -> dict[str, Any]:
+    async def ainvoke_model(state: WorkflowState) -> dict[str, Any]:
         response = await model_retry.awrap_model_call(
             ModelRequest(
                 model=get_chat_model("CHAT_MODEL_NAME"),
                 messages=state["messages"],
                 system_message=get_system_message(ORCHESTRATOR_PROMPT),
                 tools=ALL_TOOLS,
-                state=state,
-                runtime=runtime,
             ),
             lambda request: request.model.bind_tools(request.tools).ainvoke(
                 [request.system_message, *request.messages]

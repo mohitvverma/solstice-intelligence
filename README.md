@@ -15,17 +15,37 @@ python seed_reference_data.py # asks the ingestion API to load every file under 
 python evaluate.py            # runs the regression cases against the running API
 ```
 
+### Web console (`webapp-react/`)
+
+A React app built the way cox-chatbot's `webapp-react` is: Vite, React, TypeScript, Tailwind and zustand.
+
+```bash
+cd webapp-react && npm install
+BACKEND_URL=http://localhost:8000 npm run dev   # http://localhost:3000; API calls go through /api, which the dev proxy forwards to the backend
+```
+
+| Page | What it does |
+|---|---|
+| `/` Dashboard | Every workflow in the checkpoint store, with status, last step and cost |
+| `/data` Reference data | Reference status; pick dataset files and their namespaces and ingest them through `POST /ingestion/ingest`; the loaded events |
+| `/workflows/new` | Pick a loaded event and a run mode, then start |
+| `/workflows/:id` | Live progress (six-stage timeline, refreshed every second while running), the activity feed of orchestrator decisions and tool results, the human-review form, resume after a failure, and tabs for the briefing (citation spans highlighted in their passages), validation, product, evidence, impact, reviews and QA rejections, trace (tokens, latency, cost) and checkpoints |
+
 ## Using the API
 
 | Call | Purpose |
 |---|---|
 | `POST /ingestion/ingest` | The only data-loading endpoint. Takes one request or a list; each names a file: `pre_signed_url` (a local path or an http(s) URL), `file_type` (`json`, `csv`, `txt`) and `namespace_name` (`events`, `products`, `registrations`, `guidelines`, `taxonomy`, `source_documents`). The server validates and stores the records and indexes guidelines, products, CTD sections and events for hybrid search. It returns one result per file with `status` (`COMPLETED` or `FAILED`), `chunk_count` and `error_detail`. A malformed request returns `422` before anything is loaded. |
-| `POST /workflows` `{"event_id": "SYN-1002"}` | Starts a workflow and runs it until it finishes, pauses for a human review or fails; returns the workflow view. `run_mode: "validate_only"` stops after validation. |
+| `POST /workflows` `{"event_id": "SYN-1002"}` | Starts a workflow in the background and returns its view at once with status `running`; poll `GET /workflows/{id}` for live progress until it finishes, pauses for a human review or fails. `run_mode: "validate_only"` stops after validation. |
 | `GET /workflows/{id}` | Status, recorded results, trace, token usage and cost, errors, and any pending human review. |
-| `POST /workflows/{id}/resume` | With no body: continues a failed or interrupted workflow from its last checkpoint. With `{"reviewer": "...", "response": "..."}`: answers a pending human review in free text. |
+| `POST /workflows/{id}/resume` | With no body: continues a failed or interrupted workflow from its last checkpoint. With `{"reviewer": "...", "response": "..."}`: answers a pending human review in free text. Runs in the background like a start; `409` if the workflow is already running. |
+| `GET /reference` | Loaded events and any required reference kinds still missing |
+| `GET /ingestion/files` | The files in the ingestion data directory, for choosing what to ingest |
 | `GET /workflows` | Every workflow in the checkpoint store with status, last step, cost and LLM calls. |
 | `GET /workflows/{id}/history` | The SQLite checkpoints of one workflow in order, with the steps completed, any pending review and any failed step at each one. |
 | `GET /workflows/{id}/artifacts` | Each recorded result, plus the human reviews. |
+
+**What is stored where.** Every input file is validated against its record model and stored as structured JSON rows in the SQLite `reference_records` table, which is the system of record. Every deterministic check, and every check on a model's answer, reads these rows through fixed, parameterised queries; there is no text-to-SQL. Only text that needs relevance ranking is also indexed for hybrid search (FTS5 BM25 and Titan embeddings): guidelines, products, CTD sections and events. Registrations and source documents are looked up by exact key (`product_id`, `source_reference`), never by similarity.
 
 Nothing is loaded at startup: data enters only through the ingestion endpoint. Starting a workflow before ingestion returns `409` naming what is missing. The endpoint only reads local files inside `INGESTION_DATA_DIR` (default `data/`), and only fetches URLs whose host is listed in `INGESTION_ALLOWED_HOSTS` (empty by default).
 
@@ -96,14 +116,35 @@ Every tool takes its inputs as its own arguments and reads only reference data, 
 | `app/routes.py`, `main.py` | Start and resume; app wiring and the read endpoints |
 | `app/state_schema.py`, `app/utils.py` | `WorkflowState`; the fault injector |
 | `app/core/` | `config_settings`, model functions, usage totals, reference store, ingestion, hybrid search |
+| `evaluate.py`, `demo_failure_recovery.py`, `seed_reference_data.py` | Regression cases against the API; the scripted failure and recovery; loading the dataset through the ingestion API |
+| `webapp-react/` | The web console |
 
 - **State.** `messages` (the orchestrator conversation), the identity fields and one key per recorded result: `validation`, `product_resolution`, `guideline_retrieval`, `impact_assessment`, `reviews`, `qa_rejections` (every draft the QA review rejected, with its issues) and `scribe_draft`.
 - **Checkpoints.** `AsyncSqliteSaver.from_conn_string(...)`, set up at startup as cox does. It is the only workflow record. Status is derived from it: running, failed, awaiting_human_review, interrupted, rejected, completed, or incomplete (the orchestrator stopped before an outcome).
-- **Trace, tokens and latency.** Derived from the checkpointed messages. Each model turn contributes its tool calls, token usage, cost and Bedrock latency. Each tool result contributes its status, message, execution time and the usage of the model calls inside the tool.
+- **Trace, tokens and latency.** Derived from the checkpointed messages and the checkpoint history; nothing in the graph writes trace rows. Every row has:
+  - the node (`model` or the tool name), its status, `started_at` and `ended_at` (the checkpoints around it);
+  - `retry_count`: failed runs of that step before it succeeded, read from failed tasks in the history;
+  - `references`: the evidence, product and registration IDs it produced, or the tools the model called;
+  - latency, token usage and cost.
+- **Concurrent updates.** `resolve_product` and `retrieve_evidence` run in the same `ToolNode` step. They write different state keys, and their tool messages merge through the `add_messages` reducer. The guard refuses a batch that would write the same key twice (the same tool twice) or that includes the pausing review tool.
 - **Prompt caching.** Every system prompt sits before a cache point.
 - **Hybrid search** (`app/core/vector_db/`). SQLite FTS5 BM25 and Titan embeddings are normalized and combined with `HYBRID_ALPHA`. Each search is limited to its own candidate IDs.
 
 ## Failure and recovery demonstration
+
+Scripted, in-process, against the real checkpoint database (after ingesting the data):
+
+```bash
+python demo_failure_recovery.py
+```
+
+1. It starts SYN-1002 with `assess_impact` failing three times (one try and two retries), and shows the workflow `failed` with validation, product and evidence kept.
+2. It opens a new runtime, as after a restart, resumes, and approves.
+3. It shows each step ran to success once, with `retry_count=1` on `assess_impact`.
+
+`samples/SYN-1002_failure_recovery_run.json` is the full workflow view from such a run, with the evidence references and the cited briefing.
+
+The same demonstration through the API:
 
 ```bash
 FAULT_INJECTION_NODE=assess_impact FAULT_INJECTION_FAILURES=3 uvicorn main:app
@@ -148,6 +189,7 @@ What each decision leads to:
 | A second event type | SYN-1003, an FDA safety communication |
 | Token and latency tracking | `usage` and `trace` in the workflow view |
 | Regression evaluation script | `evaluate.py` with `samples/regression_cases.json` |
+| Web console (beyond the brief) | `webapp-react/`: ingestion, live progress, human review, results, trace and checkpoints |
 
 ## Configuration
 
@@ -162,6 +204,13 @@ Settings are read from the environment or `.env`, which is never committed:
 - **Fault injection:** `FAULT_INJECTION_NODE`, `FAULT_INJECTION_FAILURES`.
 - **Storage:** `REFERENCE_DB_PATH`, `CHECKPOINT_DB_PATH`.
 
+## What I would improve next
+
+- Persist the model's own retry attempts, which happen inside the retry middleware, in the trace. Today they appear only in the logs; `retry_count` counts failed runs of a step.
+- Stream progress over server-sent events instead of polling the checkpoint every second.
+- Calibrate the confidence thresholds on more labelled events, and extend the regression cases to every scenario.
+- Add authentication and role-based reviewer identity before any shared deployment.
+
 ## Assumptions and limitations
 
 - The confidence threshold (0.85) and the product-match minimum (0.75) are assumptions; the brief gives none.
@@ -169,3 +218,5 @@ Settings are read from the environment or `.env`, which is never committed:
 - QA combines code checks, which prove that every quote exists verbatim in a recorded passage, with a model review of meaning, which can still miss a subtle overstatement.
 - A registration is in scope only when it is active and regulated by the event's issuing authority. A guideline superseded by another eligible guideline is excluded from retrieval.
 - A reference database created before the search index held products, CTD sections and events needs re-ingesting.
+- There is no authentication: as the brief asks for none, the reviewer's identity is self-declared in the resume request. A deployment would take it from an authenticated principal with a reviewer role, and protect the ingestion and workflow routes.
+- Ingestion logs and responses show remote URLs without their query string, so a pre-signed URL's signature is never written out.

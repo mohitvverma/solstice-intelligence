@@ -1,0 +1,48 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    @apply border-slate-200;
+  }
+
+  body {
+    @apply bg-slate-50 text-slate-900;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-lg border bg-white p-4 shadow-sm;
+  }
+
+  .card-title {
+    @apply mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500;
+  }
+
+  .btn {
+    @apply inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply btn bg-indigo-600 text-white hover:bg-indigo-700;
+  }
+
+  .btn-secondary {
+    @apply btn border bg-white text-slate-700 hover:bg-slate-100;
+  }
+
+  .input {
+    @apply w-full rounded-md border px-2.5 py-1.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500;
+  }
+
+  .table-head {
+    @apply border-b bg-slate-50 px-2 py-1.5 text-left text-xs font-semibold uppercase text-slate-500;
+  }
+
+  .table-cell {
+    @apply border-b px-2 py-1.5 align-top text-sm;
+  }
+}

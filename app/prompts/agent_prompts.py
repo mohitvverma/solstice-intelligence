@@ -167,3 +167,5 @@ CORRECTION_PROMPT = "Correct every problem in problems_with_previous_answer and 
 PRODUCT_REVIEW_QUESTION = "Which product does this event apply to? Name one candidate, or say that the event should be rejected."
 
 IMPACT_APPROVAL_QUESTION = "Do you approve this impact assessment so the Scribe briefing can be drafted, or do you reject it?"
+
+NON_FINAL_BANNER = "NON-FINAL DRAFT GUIDANCE - not a binding requirement."

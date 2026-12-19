@@ -25,3 +25,7 @@ var/
 
 # Local working notes
 WORKING_NOTES.md
+
+# Web app
+webapp-react/node_modules/
+webapp-react/dist/

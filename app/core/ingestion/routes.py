@@ -26,6 +26,20 @@ from app.core.vector_db.models import IndexDocument
 router = APIRouter(prefix="/ingestion", tags=["ingestion"])
 
 
+@router.get("/files", summary="List the files in the ingestion data directory")
+async def list_ingestion_files() -> list[dict[str, str]]:
+    data_dir = Path(config_settings.INGESTION_DATA_DIR).resolve()
+    return [
+        {
+            "path": str(path),
+            "relative_path": str(path.relative_to(data_dir)),
+            "file_type": path.suffix.removeprefix("."),
+        }
+        for path in sorted(data_dir.rglob("*"))
+        if path.is_file() and path.suffix in (".json", ".csv", ".txt")
+    ]
+
+
 @router.post(
     "/ingest",
     response_model=IngestionResponseDto | list[IngestionResponseDto],
@@ -80,9 +94,15 @@ async def ingest_doc(
 
     for item in requests:
         kind = item.namespace_name
+        location = urlparse(item.pre_signed_url)
+        shown_location = (
+            f"{location.scheme}://{location.hostname}{location.path}"
+            if location.scheme in {"http", "https"}
+            else item.pre_signed_url
+        )
         response = IngestionResponseDto(
             request_id=item.request_id,
-            file_path=item.pre_signed_url,
+            file_path=shown_location,
             file_name=item.file_name,
             file_type=item.file_type,
             namespace_name=kind.value,
@@ -246,12 +266,12 @@ async def ingest_doc(
             )
         except (ValueError, PermissionError, FileNotFoundError) as exc:
             logger.error(
-                f"Ingestion rejected | request_id={item.request_id} file={item.pre_signed_url}: {exc}"
+                f"Ingestion rejected | request_id={item.request_id} file={shown_location}: {exc}"
             )
             results.append(response.model_copy(update={"error_detail": str(exc)}))
         except Exception as exc:
             logger.error(
-                f"Ingestion failed | request_id={item.request_id} file={item.pre_signed_url}: {exc!r}"
+                f"Ingestion failed | request_id={item.request_id} file={shown_location}: {type(exc).__name__}"
             )
             results.append(
                 response.model_copy(

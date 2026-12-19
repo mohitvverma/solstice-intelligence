@@ -23,6 +23,7 @@ class WorkflowRuntime:
     locks: defaultdict[str, asyncio.Lock] = field(
         default_factory=lambda: defaultdict(asyncio.Lock)
     )
+    tasks: set[asyncio.Task] = field(default_factory=set)
 
 
 class StartWorkflowRequest(BaseModel):

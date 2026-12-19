@@ -25,6 +25,7 @@ from app.models import (
     ImpactAnswer,
     ProductResolutionAnswer,
     ReviewVerdict,
+    WorkflowDependencies,
 )
 from app.prompts.agent_prompts import (
     BRIEFING_PROMPT,
@@ -33,13 +34,16 @@ from app.prompts.agent_prompts import (
     EVIDENCE_SELECTION_PROMPT,
     IMPACT_APPROVAL_QUESTION,
     IMPACT_ASSESSMENT_PROMPT,
+    NON_FINAL_BANNER,
     PRODUCT_RESOLUTION_PROMPT,
     PRODUCT_REVIEW_QUESTION,
     REVIEW_PROMPT,
 )
 
 
-async def validate_event(event_id: str, runtime: ToolRuntime) -> Command:
+async def validate_event(
+    event_id: str, runtime: ToolRuntime[WorkflowDependencies]
+) -> Command:
     """Run the deterministic validation checks on a regulatory event and record the result.
 
     Deterministic checks cover schema, identity, provenance, status, date consistency, extraction
@@ -269,7 +273,9 @@ async def validate_event(event_id: str, runtime: ToolRuntime) -> Command:
 
 
 async def resolve_product(
-    event_id: str, reviewer_product_id: str | None, runtime: ToolRuntime
+    event_id: str,
+    reviewer_product_id: str | None,
+    runtime: ToolRuntime[WorkflowDependencies],
 ) -> Command:
     """Resolve which catalogue product the event is about and which of its registrations it can affect.
 
@@ -576,7 +582,7 @@ async def resolve_product(
 
 
 async def retrieve_evidence(
-    event_id: str, queries: list[str], runtime: ToolRuntime
+    event_id: str, queries: list[str], runtime: ToolRuntime[WorkflowDependencies]
 ) -> Command:
     """Retrieve and record the evidence for the impact assessment and the briefing.
 
@@ -867,7 +873,7 @@ async def assess_impact(
     product_id: str | None,
     registration_ids: list[str],
     evidence_ids: list[str],
-    runtime: ToolRuntime,
+    runtime: ToolRuntime[WorkflowDependencies],
 ) -> Command:
     """Assess and record the regulatory impact of the event on the product's dossiers.
 
@@ -1123,7 +1129,7 @@ async def assess_impact(
             "impact_assessment": impact,
             "scribe_draft": {
                 "status": "withheld",
-                "banner": None,
+                "banner": NON_FINAL_BANNER if event.status == "draft" else None,
                 "summary": "Draft withheld: the impact assessment is undetermined, so no grounded briefing can be written.",
                 "summary_evidence_ids": [],
                 "summary_citation": None,
@@ -1171,7 +1177,7 @@ async def request_human_review(
     summary: str,
     candidate_product_ids: list[str],
     clarification: str | None,
-    runtime: ToolRuntime,
+    runtime: ToolRuntime[WorkflowDependencies],
 ) -> Command:
     """Pause the workflow and ask a human reviewer to decide.
 
@@ -1318,7 +1324,7 @@ async def write_briefing(
     impact_type: Literal["confirmed", "potential", "undetermined"],
     ctd_sections: list[str],
     unresolved_items: list[str],
-    runtime: ToolRuntime,
+    runtime: ToolRuntime[WorkflowDependencies],
 ) -> Command:
     """Write the Scribe briefing, review its quality and record the outcome.
 
@@ -1525,11 +1531,7 @@ async def write_briefing(
         ) from exc
 
     passed = attempts[-1]["passed"]
-    banner = (
-        "NON-FINAL DRAFT GUIDANCE - not a binding requirement."
-        if event.status == "draft"
-        else None
-    )
+    banner = NON_FINAL_BANNER if event.status == "draft" else None
     verified = {
         claim_id: {
             "text": claim.text,
@@ -1607,6 +1609,7 @@ async def write_briefing(
                             "data": {
                                 "status": scribe_draft["status"],
                                 "qa_attempts": len(attempts),
+                                "evidence_ids": scribe_draft["evidence_ids"],
                             },
                             "metadata": {
                                 "tool": "write_briefing",

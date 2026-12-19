@@ -36,6 +36,24 @@ async def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.get("/reference")
+async def reference_summary(request: Request) -> dict[str, Any]:
+    store = request.app.state.reference_store
+    return {
+        "missing_kinds": [kind.value for kind in await store.missing_kinds()],
+        "events": [
+            {
+                "event_id": event_id,
+                "title": event.get("title"),
+                "source": event.get("source"),
+                "status": event.get("status"),
+                "document_type": event.get("document_type"),
+            }
+            for event_id, event in sorted((await store.raw_events()).items())
+        ],
+    }
+
+
 @app.get("/workflows")
 async def list_workflows(request: Request) -> list[dict[str, Any]]:
     runtime = request.app.state.workflow_runtime
