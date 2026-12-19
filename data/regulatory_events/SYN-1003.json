@@ -1,0 +1,29 @@
+{
+  "event_id": "SYN-1003",
+  "source": "FDA",
+  "title": "Safety communication: Cardiomend and periodic safety reporting",
+  "publication_date": "2026-11-02",
+  "effective_date": "2026-11-02",
+  "document_type": "safety_communication",
+  "status": "final",
+  "url": "https://example.invalid/fda/cardiomend-safety",
+  "summary": "Safety reporting expectations for Cardiomend, including signal review and periodic reporting.",
+  "full_text": "Applicants responsible for Cardiomend should review the newly described safety signal, document the benefit-risk evaluation and assess whether updates to pharmacovigilance procedures and clinical safety narratives are warranted. Relevant CTD areas may include 1.8, 2.5 and 5.3.6.",
+  "products_mentioned": [
+    "Cardiomend"
+  ],
+  "active_ingredients": [
+    "cardioval"
+  ],
+  "strength": "5 mg",
+  "dosage_form": "capsule",
+  "therapeutic_area": "cardiology",
+  "regulatory_domains": [
+    "pharmacovigilance",
+    "clinical_safety"
+  ],
+  "extraction_confidence": 0.97,
+  "extracted_by": "parser_v3",
+  "source_language": "en",
+  "source_reference": "FDA-SAF-2026-088"
+}

@@ -11,3 +11,17 @@ wheels/
 
 # IDE
 .idea/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Assessment materials (not for the public repo)
+Technical_Assessment/
+
+# Runtime state (checkpoints)
+var/
+
+# Local working notes
+WORKING_NOTES.md

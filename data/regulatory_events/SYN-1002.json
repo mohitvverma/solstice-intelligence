@@ -1,0 +1,29 @@
+{
+  "event_id": "SYN-1002",
+  "source": "EMA",
+  "title": "Updated quality requirements for NovaRelief 20 mg tablets",
+  "publication_date": "2026-09-18",
+  "effective_date": "2027-03-01",
+  "document_type": "guideline_update",
+  "status": "final",
+  "url": "https://example.invalid/ema/novarelief-quality",
+  "summary": "Product-specific quality update concerning control strategy and stability commitments for NovaRelief 20 mg tablets.",
+  "full_text": "The marketing authorisation holder for NovaRelief 20 mg tablets should review the control strategy for the active substance and finished product. The update clarifies stability protocol expectations and may require updates to CTD quality sections 3.2.S and 3.2.P.",
+  "products_mentioned": [
+    "NovaRelief"
+  ],
+  "active_ingredients": [
+    "novarelide"
+  ],
+  "strength": "20 mg",
+  "dosage_form": "tablet",
+  "therapeutic_area": "pain_management",
+  "regulatory_domains": [
+    "quality",
+    "CMC"
+  ],
+  "extraction_confidence": 0.94,
+  "extracted_by": "parser_v3",
+  "source_language": "en",
+  "source_reference": "EMA-QA-2026-221"
+}

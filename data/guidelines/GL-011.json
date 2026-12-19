@@ -1,0 +1,11 @@
+{
+  "guideline_id": "GL-011",
+  "title": "CTD quality module mapping",
+  "authority": "Internal",
+  "domain": "CTD",
+  "status": "final",
+  "effective_date": "2026-01-01",
+  "version": "1.0",
+  "supersedes": [],
+  "text": "Active substance changes generally map to 3.2.S; finished product changes generally map to 3.2.P. Mapping requires evidence and must include rationale and confidence."
+}

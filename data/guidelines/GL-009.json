@@ -1,0 +1,11 @@
+{
+  "guideline_id": "GL-009",
+  "title": "Product identity resolution",
+  "authority": "Internal",
+  "domain": "product_resolution",
+  "status": "final",
+  "effective_date": "2026-01-01",
+  "version": "1.0",
+  "supersedes": [],
+  "text": "Product matching should consider brand, active ingredient, strength, dosage form, marketing authorisation holder and market. Ambiguous candidates must be surfaced for human review."
+}

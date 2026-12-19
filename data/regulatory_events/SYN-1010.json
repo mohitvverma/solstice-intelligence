@@ -1,0 +1,29 @@
+{
+  "event_id": "SYN-1010",
+  "source": "EMA",
+  "title": "NovaRelief tablet quality variation",
+  "publication_date": "2026-05-21",
+  "effective_date": "2026-12-01",
+  "document_type": "variation_guidance",
+  "status": "final",
+  "url": "https://example.invalid/ema/novarelief-variation",
+  "summary": "Ambiguous product match: product name exists at multiple strengths and the event does not specify strength.",
+  "full_text": "This variation guidance concerns NovaRelief tablets and updates the expectations for finished product specifications. The source does not state the strength or marketing authorisation number.",
+  "products_mentioned": [
+    "NovaRelief"
+  ],
+  "active_ingredients": [
+    "novarelide"
+  ],
+  "strength": null,
+  "dosage_form": "tablet",
+  "therapeutic_area": "pain_management",
+  "regulatory_domains": [
+    "quality",
+    "CMC"
+  ],
+  "extraction_confidence": 0.93,
+  "extracted_by": "parser_v3",
+  "source_language": "en",
+  "source_reference": "EMA-VAR-2026-052"
+}

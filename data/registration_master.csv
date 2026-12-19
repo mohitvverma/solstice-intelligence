@@ -1,0 +1,7 @@
+registration_id,product_id,market,authority,registration_status,mah
+REG-AU-1001,PRD-002,AU,TGA,active,Northstar Pharma
+REG-EU-2044,PRD-002,EU,EMA,active,Northstar Pharma
+REG-EU-2045,PRD-001,EU,EMA,active,Northstar Pharma
+REG-US-7710,PRD-003,US,FDA,active,Meridian Therapeutics
+REG-AU-3320,PRD-003,AU,TGA,active,Meridian Therapeutics
+REG-EU-9981,PRD-004,EU,EMA,active,Asterion Labs

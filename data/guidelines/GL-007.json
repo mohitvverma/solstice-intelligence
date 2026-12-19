@@ -1,0 +1,11 @@
+{
+  "guideline_id": "GL-007",
+  "title": "Draft guidance handling",
+  "authority": "FDA",
+  "domain": "submission",
+  "status": "draft",
+  "effective_date": "2026-08-20",
+  "version": "1.0",
+  "supersedes": [],
+  "text": "Draft guidance should be clearly labelled as non-final. Consultation deadlines should be captured, and draft recommendations must not be represented as binding requirements."
+}

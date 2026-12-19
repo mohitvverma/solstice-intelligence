@@ -1,0 +1,11 @@
+{
+  "guideline_id": "GL-004",
+  "title": "Pharmacovigilance system updates",
+  "authority": "FDA",
+  "domain": "pharmacovigilance",
+  "status": "final",
+  "effective_date": "2026-03-01",
+  "version": "1.0",
+  "supersedes": [],
+  "text": "New safety signals may require documented signal evaluation, benefit-risk review and updates to pharmacovigilance system documentation. Potential CTD areas: 1.8 and 2.5."
+}

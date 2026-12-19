@@ -1,0 +1,263 @@
+[
+  {
+    "name": "SYN-1002-validate-only",
+    "event_id": "SYN-1002",
+    "run_mode": "validate_only",
+    "expect": {
+      "status": "completed",
+      "validation_status": "passed",
+      "validation_flags": [],
+      "scribe_status": null,
+      "steps_succeeded": [
+        "validate_event"
+      ]
+    }
+  },
+  {
+    "name": "SYN-1002-rejected-at-approval",
+    "event_id": "SYN-1002",
+    "decisions": [
+      {
+        "at": "impact_approval",
+        "reviewer": "regression.evaluator",
+        "response": "No, I reject this assessment. Do not proceed."
+      }
+    ],
+    "expect": {
+      "status": "rejected",
+      "product_id": "PRD-002",
+      "scribe_status": null,
+      "human_reviews": [
+        "impact_approval"
+      ],
+      "steps_succeeded_includes": [
+        "validate_event",
+        "resolve_product",
+        "retrieve_evidence",
+        "assess_impact"
+      ]
+    }
+  },
+  {
+    "name": "SYN-1010-rejected-at-product-review",
+    "event_id": "SYN-1010",
+    "decisions": [
+      {
+        "at": "product_resolution",
+        "reviewer": "regression.evaluator",
+        "response": "Neither. Reject this event, the product cannot be identified."
+      }
+    ],
+    "expect": {
+      "status": "rejected",
+      "product_status": "ambiguous",
+      "product_id": null,
+      "impact_level": null,
+      "scribe_status": null,
+      "human_reviews": [
+        "product_resolution"
+      ]
+    }
+  },
+  {
+    "name": "SYN-1002-quality-update-approved",
+    "event_id": "SYN-1002",
+    "decisions": [
+      {
+        "at": "impact_approval",
+        "reviewer": "regression.evaluator",
+        "response": "Yes, approved. Go ahead with the briefing."
+      }
+    ],
+    "expect": {
+      "status": "completed",
+      "validation_status": "passed",
+      "product_status": "matched",
+      "product_id": "PRD-002",
+      "registrations_in_scope": [
+        "REG-EU-2044"
+      ],
+      "evidence_includes": [
+        "SRC:EMA-QA-2026-221"
+      ],
+      "impact_level_in": [
+        "medium",
+        "high"
+      ],
+      "impact_type": "potential",
+      "ctd_sections_within": [
+        "3.2.S",
+        "3.2.P"
+      ],
+      "scribe_status": "drafted",
+      "banner": null,
+      "qa_passed": true,
+      "human_reviews": [
+        "impact_approval"
+      ],
+      "steps_succeeded": [
+        "assess_impact",
+        "request_human_review",
+        "resolve_product",
+        "retrieve_evidence",
+        "validate_event",
+        "write_briefing"
+      ]
+    }
+  },
+  {
+    "name": "SYN-1003-safety-communication-approved",
+    "event_id": "SYN-1003",
+    "decisions": [
+      {
+        "at": "impact_approval",
+        "reviewer": "regression.evaluator",
+        "response": "Yes, approved. Go ahead with the briefing."
+      }
+    ],
+    "expect": {
+      "status": "completed",
+      "product_status": "matched",
+      "product_id": "PRD-003",
+      "registrations_in_scope": [
+        "REG-US-7710"
+      ],
+      "evidence_includes": [
+        "SRC:FDA-SAF-2026-088"
+      ],
+      "impact_level_in": [
+        "medium",
+        "high"
+      ],
+      "impact_type": "potential",
+      "ctd_sections_within": [
+        "1.8",
+        "2.5",
+        "5.3.6"
+      ],
+      "scribe_status": "drafted",
+      "qa_passed": true,
+      "human_reviews": [
+        "impact_approval"
+      ],
+      "steps_succeeded": [
+        "assess_impact",
+        "request_human_review",
+        "resolve_product",
+        "retrieve_evidence",
+        "validate_event",
+        "write_briefing"
+      ]
+    }
+  },
+  {
+    "name": "SYN-1004-draft-guidance",
+    "event_id": "SYN-1004",
+    "decisions": [
+      {
+        "at": "impact_approval",
+        "reviewer": "regression.evaluator",
+        "response": "Yes, approved.",
+        "optional": true
+      }
+    ],
+    "expect": {
+      "status": "completed",
+      "validation_flags_includes": [
+        "effective_date_absent_for_draft"
+      ],
+      "product_id": null,
+      "impact_type_in": [
+        "potential",
+        "undetermined"
+      ],
+      "scribe_status_in": [
+        "withheld",
+        "drafted"
+      ],
+      "banner": "NON-FINAL DRAFT GUIDANCE - not a binding requirement.",
+      "steps_succeeded_includes": [
+        "validate_event",
+        "resolve_product",
+        "retrieve_evidence",
+        "assess_impact"
+      ]
+    }
+  },
+  {
+    "name": "SYN-1010-ambiguous-strength-resolved-by-reviewer",
+    "event_id": "SYN-1010",
+    "decisions": [
+      {
+        "at": "product_resolution",
+        "reviewer": "regression.evaluator",
+        "response": "It is the 20 mg tablet."
+      },
+      {
+        "at": "impact_approval",
+        "reviewer": "regression.evaluator",
+        "response": "Approved, please draft the briefing."
+      }
+    ],
+    "expect": {
+      "status": "completed",
+      "validation_flags_includes": [
+        "source_document_not_found"
+      ],
+      "product_status": "matched",
+      "product_id": "PRD-002",
+      "registrations_in_scope": [
+        "REG-EU-2044"
+      ],
+      "ctd_sections_within": [
+        "3.2.S",
+        "3.2.P"
+      ],
+      "scribe_status": "drafted",
+      "qa_passed": true,
+      "human_reviews": [
+        "product_resolution",
+        "impact_approval"
+      ],
+      "steps_succeeded": [
+        "assess_impact",
+        "request_human_review",
+        "resolve_product",
+        "retrieve_evidence",
+        "validate_event",
+        "write_briefing"
+      ]
+    }
+  },
+  {
+    "name": "SYN-1010-unclear-reply-then-selection",
+    "event_id": "SYN-1010",
+    "decisions": [
+      {
+        "at": "product_resolution",
+        "reviewer": "regression.evaluator",
+        "response": "Hmm, not sure, whichever you think is best."
+      },
+      {
+        "at": "product_resolution",
+        "reviewer": "regression.evaluator",
+        "response": "PRD-001"
+      },
+      {
+        "at": "impact_approval",
+        "reviewer": "regression.evaluator",
+        "response": "I reject it."
+      }
+    ],
+    "expect": {
+      "status": "rejected",
+      "product_status": "matched",
+      "product_id": "PRD-001",
+      "scribe_status": null,
+      "human_reviews": [
+        "product_resolution",
+        "impact_approval"
+      ]
+    }
+  }
+]

@@ -1,0 +1,57 @@
+{
+  "taxonomy_version": "1.0",
+  "sections": [
+    {
+      "section": "1.8",
+      "title": "Pharmacovigilance system",
+      "module": "1",
+      "topics": [
+        "PV system",
+        "risk management",
+        "safety reporting"
+      ]
+    },
+    {
+      "section": "2.5",
+      "title": "Clinical Overview",
+      "module": "2",
+      "topics": [
+        "benefit-risk",
+        "clinical safety",
+        "clinical overview"
+      ]
+    },
+    {
+      "section": "3.2.S",
+      "title": "Drug Substance",
+      "module": "3",
+      "topics": [
+        "active substance",
+        "specification",
+        "manufacturing",
+        "stability"
+      ]
+    },
+    {
+      "section": "3.2.P",
+      "title": "Drug Product",
+      "module": "3",
+      "topics": [
+        "finished product",
+        "formulation",
+        "specification",
+        "manufacturing",
+        "stability"
+      ]
+    },
+    {
+      "section": "5.3.6",
+      "title": "Reports of Postmarketing Experience",
+      "module": "5",
+      "topics": [
+        "postmarketing safety",
+        "clinical safety reports"
+      ]
+    }
+  ]
+}

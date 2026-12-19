@@ -1,0 +1,11 @@
+{
+  "guideline_id": "GL-012",
+  "title": "Human review for uncertain assessments",
+  "authority": "Internal",
+  "domain": "governance",
+  "status": "final",
+  "effective_date": "2026-01-01",
+  "version": "1.0",
+  "supersedes": [],
+  "text": "Low-confidence extraction, ambiguous product matching, conflicting evidence or material regulatory impact should trigger a human review gate before final approval."
+}

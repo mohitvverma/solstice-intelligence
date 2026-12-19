@@ -1,0 +1,11 @@
+{
+  "guideline_id": "GL-005",
+  "title": "Clinical safety narratives",
+  "authority": "FDA",
+  "domain": "clinical_safety",
+  "status": "final",
+  "effective_date": "2026-03-01",
+  "version": "1.0",
+  "supersedes": [],
+  "text": "Material changes to clinical safety interpretation may require updates to clinical overview and relevant clinical study reports. Potential CTD areas: 2.5 and 5.3.6."
+}

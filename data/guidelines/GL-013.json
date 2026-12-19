@@ -1,0 +1,11 @@
+{
+  "guideline_id": "GL-013",
+  "title": "Scribe evidence-grounding policy",
+  "authority": "Internal",
+  "domain": "authoring",
+  "status": "final",
+  "effective_date": "2026-01-01",
+  "version": "1.0",
+  "supersedes": [],
+  "text": "Generated regulatory narratives must be grounded in approved assessment artifacts and cited source passages. Unsupported claims and unapproved CTD mappings must be omitted or explicitly marked as unresolved."
+}

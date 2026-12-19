@@ -1,0 +1,25 @@
+{
+  "event_id": "SYN-1004",
+  "source": "FDA",
+  "title": "Draft guidance on electronic submission traceability",
+  "publication_date": "2026-08-20",
+  "effective_date": null,
+  "document_type": "draft_guidance",
+  "status": "draft",
+  "url": "https://example.invalid/fda/draft-submission-traceability",
+  "summary": "Draft guidance open for consultation with a stated comment deadline.",
+  "full_text": "This draft guidance proposes additional expectations for traceability of electronic submission artifacts. Comments are invited until 2027-01-15. The document is not final and should not be treated as a binding requirement.",
+  "products_mentioned": [],
+  "active_ingredients": [],
+  "strength": null,
+  "dosage_form": null,
+  "therapeutic_area": "general",
+  "regulatory_domains": [
+    "regulatory_operations",
+    "submission"
+  ],
+  "extraction_confidence": 0.91,
+  "extracted_by": "parser_v3",
+  "source_language": "en",
+  "source_reference": "FDA-DRAFT-2026-031"
+}

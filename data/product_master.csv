@@ -1,0 +1,5 @@
+product_id,brand_name,active_ingredient,strength,dosage_form,therapeutic_area,mah
+PRD-001,NovaRelief,novarelide,10 mg,tablet,pain_management,Northstar Pharma
+PRD-002,NovaRelief,novarelide,20 mg,tablet,pain_management,Northstar Pharma
+PRD-003,Cardiomend,cardioval,5 mg,capsule,cardiology,Meridian Therapeutics
+PRD-004,Dermalux,dermavine,1%,cream,dermatology,Asterion Labs
