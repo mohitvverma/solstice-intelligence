@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -7,42 +9,58 @@
     @apply border-slate-200;
   }
 
+  html {
+    -webkit-font-smoothing: antialiased;
+  }
+
   body {
-    @apply bg-slate-50 text-slate-900;
+    @apply bg-slate-50 font-sans text-[14px] text-slate-800;
     font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-brand-400 ring-offset-1;
   }
 }
 
 @layer components {
   .card {
-    @apply rounded-lg border bg-white p-4 shadow-sm;
+    @apply rounded-xl border border-slate-200/80 bg-white p-5 shadow-card;
   }
 
   .card-title {
-    @apply mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500;
+    @apply mb-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500;
   }
 
   .btn {
-    @apply inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .btn-primary {
-    @apply btn bg-indigo-600 text-white hover:bg-indigo-700;
+    @apply btn bg-brand-600 text-white shadow-sm hover:bg-brand-700 active:bg-brand-800;
   }
 
   .btn-secondary {
-    @apply btn border bg-white text-slate-700 hover:bg-slate-100;
+    @apply btn border border-slate-300 bg-white text-slate-700 shadow-sm hover:bg-slate-50;
+  }
+
+  .btn-ghost {
+    @apply btn px-2 py-1 text-slate-600 hover:bg-slate-100 hover:text-slate-900;
   }
 
   .input {
-    @apply w-full rounded-md border px-2.5 py-1.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500;
+    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100;
   }
 
   .table-head {
-    @apply border-b bg-slate-50 px-2 py-1.5 text-left text-xs font-semibold uppercase text-slate-500;
+    @apply border-b border-slate-200 bg-slate-50/80 px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500;
   }
 
   .table-cell {
-    @apply border-b px-2 py-1.5 align-top text-sm;
+    @apply border-b border-slate-100 px-3 py-2.5 align-top text-sm;
+  }
+
+  .label {
+    @apply text-[11px] font-semibold uppercase tracking-wider text-slate-500;
   }
 }

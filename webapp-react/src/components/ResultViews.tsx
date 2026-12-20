@@ -20,12 +20,25 @@ export function ValidationView({ validation }: { validation: Validation | null }
   if (!validation) return <Empty text="The event has not been validated yet." />
   return (
     <div className="space-y-3">
-      <Pill
-        text={`validation ${validation.status}`}
-        tone={validation.status === 'passed' ? 'green' : validation.status === 'review' ? 'amber' : 'red'}
-      />
+      <div className="flex flex-wrap items-center gap-2">
+        <Pill
+          text={`deterministic checks: ${validation.status}`}
+          tone={validation.status === 'passed' ? 'green' : validation.status === 'review' ? 'amber' : 'red'}
+        />
+        {validation.advisories !== undefined && (
+          <Pill
+            text={
+              validation.advisories.length > 0
+                ? `semantic review: ${validation.advisories.length} advisor${validation.advisories.length === 1 ? 'y' : 'ies'}`
+                : 'semantic review: no advisories'
+            }
+            tone={validation.advisories.length > 0 ? 'amber' : 'green'}
+          />
+        )}
+        {validation.review_required && <Pill text="impact needs human approval" tone="amber" />}
+      </div>
       {validation.flags.length === 0 ? (
-        <Empty text="No flags." />
+        <Empty text="No deterministic rule raised a flag." />
       ) : (
         <table className="w-full border-collapse">
           <thead>
@@ -54,6 +67,29 @@ export function ValidationView({ validation }: { validation: Validation | null }
             ))}
           </tbody>
         </table>
+      )}
+      {(validation.advisories ?? []).length > 0 && (
+        <div>
+          <div className="mb-1 text-sm font-medium">Semantic advisories (model review; they never change the status)</div>
+          <table className="w-full border-collapse">
+            <thead>
+              <tr>
+                <th className="table-head">Code</th>
+                <th className="table-head">Field</th>
+                <th className="table-head">Message</th>
+              </tr>
+            </thead>
+            <tbody>
+              {validation.advisories!.map((item, index) => (
+                <tr key={`${item.code}-${index}`}>
+                  <td className="table-cell font-mono text-xs">{item.code}</td>
+                  <td className="table-cell">{item.field}</td>
+                  <td className="table-cell">{item.message}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {validation.event && (
         <details className="text-sm">
@@ -85,6 +121,7 @@ export function ProductView({ resolution }: { resolution: ProductResolution | nu
             <th className="table-head">Disposition</th>
             <th className="table-head">Matched</th>
             <th className="table-head">Conflicting</th>
+            <th className="table-head">Not stated</th>
             <th className="table-head">Rationale</th>
           </tr>
         </thead>
@@ -102,7 +139,14 @@ export function ProductView({ resolution }: { resolution: ProductResolution | nu
                 />
               </td>
               <td className="table-cell text-xs">{candidate.matched_attributes.join(', ')}</td>
-              <td className="table-cell text-xs">{candidate.mismatched_attributes.join(', ')}</td>
+              <td className="table-cell text-xs">{candidate.mismatched_attributes.join(', ') || <span className="text-slate-400">no conflict</span>}</td>
+              <td className="table-cell text-xs">
+                {candidate.unstated_attributes === undefined ? (
+                  <span className="text-slate-400">not recorded</span>
+                ) : (
+                  candidate.unstated_attributes.join(', ') || <span className="text-slate-400">all stated</span>
+                )}
+              </td>
               <td className="table-cell">{candidate.rationale}</td>
             </tr>
           ))}
@@ -179,15 +223,23 @@ export function EvidenceView({ retrieval }: { retrieval: GuidelineRetrieval | nu
   )
 }
 
-export function ImpactView({ impact }: { impact: ImpactAssessment | null }) {
+export function ImpactView({ impact, reviews }: { impact: ImpactAssessment | null; reviews: Review[] }) {
   if (!impact) return <Empty text="The impact has not been assessed yet." />
+  const approval = [...reviews].reverse().find((review) => review.kind === 'impact_approval' && review.decision !== 'unclear')
   return (
     <div className="space-y-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <Pill text={`level ${impact.impact_level}`} tone={impact.impact_level === 'high' ? 'red' : impact.impact_level === 'medium' ? 'amber' : 'slate'} />
         <Pill text={`type ${impact.impact_type}`} tone="indigo" />
         <span>confidence {impact.confidence.toFixed(2)}</span>
-        {impact.approval_required && <Pill text="needs human approval" tone="amber" />}
+        {impact.approval_required && !approval && <Pill text="awaiting human approval" tone="amber" />}
+        {approval && (
+          <Pill
+            text={`${approval.decision === 'confirm' ? 'approved' : 'rejected'} by ${approval.reviewer}`}
+            tone={approval.decision === 'confirm' ? 'green' : 'red'}
+          />
+        )}
+        {!impact.approval_required && <Pill text="approval not required" tone="slate" />}
       </div>
       <p className="text-slate-700">{impact.rationale}</p>
       <p>
@@ -218,11 +270,11 @@ export function ImpactView({ impact }: { impact: ImpactAssessment | null }) {
       <div className="grid grid-cols-2 gap-4">
         <div>
           <div className="font-medium">Recommended actions</div>
-          <ul className="list-disc pl-5">{impact.recommended_actions.map((action) => <li key={action}>{action}</li>)}</ul>
+          <ul className="list-disc pl-5">{impact.recommended_actions.map((action, index) => <li key={index}>{action}</li>)}</ul>
         </div>
         <div>
           <div className="font-medium">Unresolved</div>
-          <ul className="list-disc pl-5">{impact.unresolved.map((item) => <li key={item}>{item}</li>)}</ul>
+          <ul className="list-disc pl-5">{impact.unresolved.map((item, index) => <li key={index}>{item}</li>)}</ul>
         </div>
       </div>
       <p className="text-xs text-slate-500">
@@ -232,71 +284,117 @@ export function ImpactView({ impact }: { impact: ImpactAssessment | null }) {
   )
 }
 
-function ClaimView({ claim, evidence }: { claim: BriefingClaim; evidence: Record<string, string> }) {
+function ClaimView({
+  claim,
+  evidence,
+  marker,
+}: {
+  claim: BriefingClaim
+  evidence: Record<string, string>
+  marker: string
+}) {
   const text = evidence[claim.citation.evidence_id] ?? ''
-  const before = text.slice(Math.max(0, claim.citation.start - 80), claim.citation.start)
-  const after = text.slice(claim.citation.end, claim.citation.end + 80)
+  const before = text.slice(Math.max(0, claim.citation.start - 90), claim.citation.start)
+  const after = text.slice(claim.citation.end, claim.citation.end + 90)
   return (
-    <li className="space-y-1">
-      <p>{claim.text}</p>
-      <p className="text-xs text-slate-500">
-        <span className="font-mono">{claim.evidence_ids.join(', ')}</span> · cited span{' '}
-        <span className="font-mono">
-          {claim.citation.evidence_id}[{claim.citation.start}:{claim.citation.end}]
-        </span>
-      </p>
-      <p className="rounded bg-slate-50 p-2 text-xs text-slate-600">
-        …{before}
-        <mark className="bg-yellow-200">{text.slice(claim.citation.start, claim.citation.end)}</mark>
-        {after}…
-      </p>
+    <li className="flex gap-3">
+      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">
+        {marker}
+      </span>
+      <div className="min-w-0 flex-1 space-y-1.5">
+        <p className="text-[14px] leading-relaxed text-slate-900">{claim.text}</p>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {claim.evidence_ids.map((evidenceId) => (
+            <Pill key={evidenceId} text={evidenceId} tone="indigo" />
+          ))}
+          <span className="font-mono text-[11px] text-slate-400">
+            span {claim.citation.evidence_id}[{claim.citation.start}:{claim.citation.end}]
+          </span>
+        </div>
+        <p className="rounded-lg border-l-2 border-amber-400 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600">
+          {before && '…'}
+          {before}
+          <mark className="rounded bg-amber-200/70 px-0.5 text-slate-900">{text.slice(claim.citation.start, claim.citation.end)}</mark>
+          {after}
+          {after && '…'}
+        </p>
+      </div>
     </li>
   )
 }
 
-export function BriefingView({ draft, retrieval }: { draft: ScribeDraft | null; retrieval: GuidelineRetrieval | null }) {
-  if (!draft) return <Empty text="No briefing yet." />
+export function BriefingView({
+  draft,
+  retrieval,
+  runMode,
+}: {
+  draft: ScribeDraft | null
+  retrieval: GuidelineRetrieval | null
+  runMode: string
+}) {
+  if (!draft) {
+    return <Empty text={runMode === 'validate_only' ? 'Not applicable: this was a validate-only run.' : 'No briefing yet.'} />
+  }
   const evidence = Object.fromEntries((retrieval?.items ?? []).map((item) => [item.evidence_id, item.excerpt]))
   return (
-    <div className="space-y-3 text-sm">
-      <Pill text={draft.status} tone={draft.status === 'drafted' ? 'green' : 'red'} />
-      {draft.banner && <div className="rounded border border-amber-300 bg-amber-50 px-3 py-2 font-semibold text-amber-900">{draft.banner}</div>}
-      <p className="text-base">{draft.summary}</p>
+    <div className="space-y-5 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <Pill text={draft.status === 'drafted' ? 'Drafted · QA passed' : 'Withheld'} tone={draft.status === 'drafted' ? 'green' : 'red'} />
+        {draft.qa && <span className="text-xs text-slate-500">{draft.qa.attempts.length} QA attempt(s)</span>}
+        <span className="text-xs text-slate-500">· {draft.evidence_ids.length} evidence source(s) cited</span>
+      </div>
+      {draft.banner && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-900">{draft.banner}</div>
+      )}
+      <div className={`rounded-xl border p-4 ${draft.status === 'drafted' ? 'border-brand-100 bg-brand-50/40' : 'border-orange-200 bg-orange-50/60'}`}>
+        <div className="label mb-1">Summary</div>
+        <p className="text-[15px] leading-relaxed text-slate-900">{draft.summary}</p>
+      </div>
       {draft.summary_citation && (
         <ul>
           <ClaimView
-            claim={{ text: 'Summary citation', evidence_ids: draft.summary_evidence_ids, citation: draft.summary_citation }}
+            marker="S"
+            claim={{ text: 'Citation for the summary', evidence_ids: draft.summary_evidence_ids, citation: draft.summary_citation }}
             evidence={evidence}
           />
         </ul>
       )}
       {draft.statements.length > 0 && (
         <div>
-          <div className="font-medium">Statements</div>
-          <ol className="list-decimal space-y-3 pl-5">
+          <div className="label mb-2">Statements</div>
+          <ol className="space-y-4">
             {draft.statements.map((claim, index) => (
-              <ClaimView key={index} claim={claim} evidence={evidence} />
+              <ClaimView key={index} marker={String(index + 1)} claim={claim} evidence={evidence} />
             ))}
           </ol>
         </div>
       )}
       {draft.required_actions.length > 0 && (
         <div>
-          <div className="font-medium">Required actions</div>
-          <ol className="list-decimal space-y-3 pl-5">
+          <div className="label mb-2">Required actions</div>
+          <ol className="space-y-4">
             {draft.required_actions.map((claim, index) => (
-              <ClaimView key={index} claim={claim} evidence={evidence} />
+              <ClaimView key={index} marker={`A${index + 1}`} claim={claim} evidence={evidence} />
             ))}
           </ol>
         </div>
       )}
       {draft.unresolved_items.length > 0 && (
-        <div>
-          <div className="font-medium">Unresolved</div>
-          <ul className="list-disc pl-5">{draft.unresolved_items.map((item) => <li key={item}>{item}</li>)}</ul>
+        <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+          <div className="label mb-2">Unresolved · open questions</div>
+          <ul className="list-disc space-y-1 pl-5 text-slate-700">
+            {draft.unresolved_items.map((item, index) => (
+              <li key={index}>{item}</li>
+            ))}
+          </ul>
         </div>
       )}
-      {draft.qa && <QaAttemptsView attempts={draft.qa.attempts} />}
+      {draft.qa && (
+        <div>
+          <div className="label mb-2">Quality review</div>
+          <QaAttemptsView attempts={draft.qa.attempts} />
+        </div>
+      )}
     </div>
   )
 }
@@ -306,16 +404,28 @@ export function QaAttemptsView({ attempts }: { attempts: QaAttempt[] }) {
   return (
     <div className="space-y-2">
       {attempts.map((attempt) => (
-        <div key={attempt.attempt} className="rounded border p-2">
-          <div className="flex items-center gap-2 text-sm">
+        <div key={attempt.attempt} className="rounded-lg border border-slate-200 p-3">
+          <div className="flex items-center gap-2 text-sm font-medium">
             QA attempt {attempt.attempt}
             <Pill text={attempt.passed ? 'passed' : 'rejected'} tone={attempt.passed ? 'green' : 'red'} />
           </div>
           {attempt.issues.length > 0 && (
-            <ul className="mt-1 list-disc pl-5 text-xs text-slate-700">
+            <ul className="mt-2 space-y-2 text-xs text-slate-700">
               {attempt.issues.map((issue, index) => (
-                <li key={index}>
-                  <span className="font-mono">{issue.code}</span>: {issue.message}
+                <li key={index} className="rounded-md bg-slate-50 p-2">
+                  <div>
+                    <span className="font-mono text-red-700">{issue.code}</span> · {issue.message}
+                  </div>
+                  {issue.claim_text && (
+                    <div className="mt-1.5 space-y-0.5 border-l-2 border-slate-300 pl-2 text-slate-600">
+                      <div>
+                        <span className="font-semibold">Claim judged:</span> {issue.claim_text}
+                      </div>
+                      <div>
+                        <span className="font-semibold">Its quote:</span> “{issue.supporting_quote}”
+                      </div>
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
@@ -371,10 +481,31 @@ export function ReviewsView({ reviews, rejections }: { reviews: Review[]; reject
   )
 }
 
-export function TraceView({ trace }: { trace: TraceEntry[] }) {
+export function TraceView({
+  trace,
+  recovered,
+}: {
+  trace: TraceEntry[]
+  recovered: { node: string; error: string; at: string }[]
+}) {
   if (trace.length === 0) return <Empty text="No steps yet." />
   return (
-    <table className="w-full border-collapse">
+    <div className="space-y-3">
+    {recovered.length > 0 && (
+      <div className="rounded border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+        <div className="mb-1 font-semibold">Failed attempts before recovery</div>
+        {recovered.map((item, index) => (
+          <p key={index} className="font-mono">
+            {new Date(item.at).toLocaleTimeString()} · {item.node}: {item.error}
+          </p>
+        ))}
+      </div>
+    )}
+    <p className="text-xs text-slate-500">
+      Started and checkpointed times come from the checkpoints around each step; latency is measured inside the step.
+    </p>
+    <div className="overflow-x-auto">
+    <table className="w-full min-w-[900px] border-collapse">
       <thead>
         <tr>
           <th className="table-head">#</th>
@@ -382,7 +513,8 @@ export function TraceView({ trace }: { trace: TraceEntry[] }) {
           <th className="table-head">Status</th>
           <th className="table-head">Detail</th>
           <th className="table-head">References</th>
-          <th className="table-head">Ended</th>
+          <th className="table-head">Started</th>
+          <th className="table-head">Checkpointed</th>
           <th className="table-head">Retries</th>
           <th className="table-head">Latency</th>
           <th className="table-head">Tokens in / out / cached</th>
@@ -408,7 +540,8 @@ export function TraceView({ trace }: { trace: TraceEntry[] }) {
                 : entry.message}
             </td>
             <td className="table-cell font-mono text-[11px]">{entry.kind === 'tool' ? entry.references.join(', ') || '—' : '—'}</td>
-            <td className="table-cell text-xs">{entry.ended_at ? new Date(entry.ended_at).toLocaleTimeString() : '—'}</td>
+            <td className="table-cell whitespace-nowrap text-xs">{entry.started_at ? new Date(entry.started_at).toLocaleTimeString() : '—'}</td>
+            <td className="table-cell whitespace-nowrap text-xs">{entry.ended_at ? new Date(entry.ended_at).toLocaleTimeString() : '—'}</td>
             <td className="table-cell text-xs">{entry.retry_count > 0 ? <Pill text={`${entry.retry_count}`} tone="amber" /> : '0'}</td>
             <td className="table-cell text-xs">{entry.latency_ms !== null ? `${entry.latency_ms} ms` : '—'}</td>
             <td className="table-cell text-xs">
@@ -419,6 +552,8 @@ export function TraceView({ trace }: { trace: TraceEntry[] }) {
         ))}
       </tbody>
     </table>
+    </div>
+    </div>
   )
 }
 

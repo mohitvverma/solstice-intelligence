@@ -14,11 +14,9 @@ from app.utils import FaultInjector
 
 async def main() -> None:
     async with open_reference_store(config_settings.REFERENCE_DB_PATH) as store:
-        missing = await store.missing_kinds()
-        if missing:
+        if not await store.record_counts():
             sys.exit(
-                f"Reference data not loaded ({', '.join(kind.value for kind in missing)}); "
-                "start the API and run seed_reference_data.py first"
+                "No reference data is loaded; start the API and run seed_reference_data.py first"
             )
         workflow_id = str(uuid4())
         failures = config_settings.TOOL_RETRY_MAX_RETRIES + 1
@@ -67,18 +65,22 @@ async def main() -> None:
             print(
                 f"   status: {view['status']} ({(view['pending_review'] or {}).get('kind')})"
             )
-            print("3. Approve the impact assessment")
-            await run_workflow(
-                runtime,
-                workflow_id,
-                Command(
-                    resume={
-                        "reviewer": "demo.reviewer",
-                        "response": "Approved, draft the briefing.",
-                    }
-                ),
-            )
-            view = await get_workflow(runtime, workflow_id)
+            if view["pending_review"] is None:
+                print("3. This assessment needed no approval")
+            else:
+                print("3. Approve the impact assessment")
+                await run_workflow(
+                    runtime,
+                    workflow_id,
+                    Command(
+                        resume={
+                            "review_id": view["pending_review"]["review_id"],
+                            "reviewer": "demo.reviewer",
+                            "response": "Approved, draft the briefing.",
+                        }
+                    ),
+                )
+                view = await get_workflow(runtime, workflow_id)
         tools = [entry for entry in view["trace"] if entry["kind"] == "tool"]
         print(
             f"   status: {view['status']}, briefing {view['state']['scribe_draft']['status']}"

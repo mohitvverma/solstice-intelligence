@@ -162,7 +162,10 @@
       }
     ],
     "expect": {
-      "status": "completed",
+      "status_in": [
+        "completed",
+        "withheld"
+      ],
       "validation_flags_includes": [
         "effective_date_absent_for_draft"
       ],

@@ -34,7 +34,17 @@ class StartWorkflowRequest(BaseModel):
 class HumanReply(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid", str_strip_whitespace=True)
 
-    reviewer: str = Field(min_length=1, max_length=200)
+    review_id: str = Field(
+        min_length=1,
+        max_length=200,
+        description="The review_id of the pending review this reply answers",
+    )
+    reviewer: str = Field(
+        min_length=1,
+        max_length=200,
+        pattern=r"^[A-Za-z0-9][A-Za-z0-9 ._@'-]*$",
+        description="Use letters, digits, spaces and . _ @ ' - only, starting with a letter or digit",
+    )
     response: str = Field(min_length=1, max_length=2000)
 
 
@@ -73,6 +83,9 @@ class ProductJudgement(ModelOutput):
     )
     conflicting_attributes: list[str] = Field(
         description="Attribute names the event states that conflict with this product"
+    )
+    unstated_attributes: list[str] = Field(
+        description="Identifying attribute names the event does not state, so they can neither confirm nor rule out this product"
     )
     rationale: str = Field(description="One sentence explaining the judgement")
 

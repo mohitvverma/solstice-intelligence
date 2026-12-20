@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 import httpx
 from fastapi import APIRouter, HTTPException, Request
 from loguru import logger
+from pydantic import ValidationError
 
 from app.core.db.models import ReferenceKind
 from app.core.ingestion.models import IngestionRequestDto, IngestionResponseDto
@@ -103,7 +104,9 @@ async def ingest_doc(
         response = IngestionResponseDto(
             request_id=item.request_id,
             file_path=shown_location,
-            file_name=item.file_name,
+            file_name=item.file_name
+            or os.path.basename(location.path or item.pre_signed_url)
+            or None,
             file_type=item.file_type,
             namespace_name=kind.value,
             chunk_count=0,
@@ -207,7 +210,6 @@ async def ingest_doc(
                         "ingest the products first"
                     )
 
-            await store.upsert_many({kind: records})
             if kind is ReferenceKind.GUIDELINES:
                 report = await store.search.ingest_documents(
                     [
@@ -255,6 +257,7 @@ async def ingest_doc(
                     ]
                 )
                 logger.info(f"Search index updated for {resolved_name} | {report}")
+            await store.upsert_many({kind: records})
             results.append(
                 response.model_copy(
                     update={
@@ -264,6 +267,20 @@ async def ingest_doc(
                     }
                 )
             )
+        except ValidationError as exc:
+            problems = [
+                f"{'.'.join(str(part) for part in error['loc']) or 'record'}: {error['msg']}"
+                for error in exc.errors(include_input=False, include_url=False)
+            ]
+            detail = (
+                f"the file does not match the {kind.value} schema ({exc.error_count()} problem(s)): "
+                + "; ".join(problems[:6])
+                + ("; …" if len(problems) > 6 else "")
+            )
+            logger.error(
+                f"Ingestion rejected | request_id={item.request_id} file={shown_location}: {detail}"
+            )
+            results.append(response.model_copy(update={"error_detail": detail}))
         except (ValueError, PermissionError, FileNotFoundError) as exc:
             logger.error(
                 f"Ingestion rejected | request_id={item.request_id} file={shown_location}: {exc}"

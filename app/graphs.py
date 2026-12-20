@@ -9,11 +9,12 @@ from langchain.agents.middleware.types import ModelRequest
 from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.tools import ToolException
 from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.errors import NodeTimeoutError
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 from langgraph.prebuilt.tool_node import ToolInvocationError
-from langgraph.types import Command, TimeoutPolicy
+from langgraph.types import Command, RetryPolicy, TimeoutPolicy
 from loguru import logger
 
 from app.core.llm import get_chat_model, get_system_message
@@ -39,11 +40,24 @@ async def guard(state: WorkflowState) -> Command[Literal["tools", "model"]]:
     recorded_evidence = sorted(
         item["evidence_id"] for item in (retrieval or {}).get("items", [])
     )
+    unclear_counts = {
+        kind: sum(
+            review["kind"] == kind and review["decision"] == "unclear"
+            for review in state.get("reviews", [])
+        )
+        for kind in ("product_resolution", "impact_approval")
+    }
+    clarifications_exhausted = [
+        kind
+        for kind, count in unclear_counts.items()
+        if kind not in decided and count > config_settings.MAX_REVIEW_CLARIFICATIONS
+    ]
     finished = validation is not None and (
         validation["status"] == "failed"
         or state["run_mode"] == "validate_only"
         or any(review["decision"] == "deny" for review in decided.values())
         or state.get("scribe_draft") is not None
+        or bool(clarifications_exhausted)
     )
     blocked: dict[str, str] = {}
     for call in last.tool_calls:
@@ -59,7 +73,15 @@ async def guard(state: WorkflowState) -> Command[Literal["tools", "model"]]:
                 f"there is no tool named {name}; the tools are {[item.name for item in ALL_TOOLS]}"
             )
         elif finished:
-            blocked[call["id"]] = "the workflow is finished; do not call any more tools"
+            blocked[call["id"]] = (
+                "the workflow is finished; do not call any more tools"
+                + (
+                    f". The reviewer left {clarifications_exhausted} unsettled after "
+                    f"{config_settings.MAX_REVIEW_CLARIFICATIONS} clarifications; report that the decision is still open"
+                    if clarifications_exhausted
+                    else ""
+                )
+            )
         elif len(last.tool_calls) > 1 and (
             "request_human_review" in [other["name"] for other in last.tool_calls]
             or [other["name"] for other in last.tool_calls].count(name) > 1
@@ -110,6 +132,10 @@ async def guard(state: WorkflowState) -> Command[Literal["tools", "model"]]:
             )
         elif name == "retrieve_evidence" and retrieval is not None:
             blocked[call["id"]] = "the evidence is already recorded"
+        elif name == "request_human_review" and not args.get("points_to_check"):
+            blocked[call["id"]] = (
+                "give points_to_check: two to five checks the reviewer should make, each tied to a recorded result"
+            )
         elif (
             name == "request_human_review" and args.get("kind") == "product_resolution"
         ):
@@ -138,8 +164,14 @@ async def guard(state: WorkflowState) -> Command[Literal["tools", "model"]]:
         elif name == "assess_impact":
             expected = {
                 "validation_status": validation["status"],
+                "validation_advisories": sorted(
+                    item["code"] for item in validation.get("advisories", [])
+                ),
                 "product_status": (resolution or {}).get("status"),
                 "product_id": (resolution or {}).get("selected_product_id"),
+                "product_confirmed_by_reviewer": (resolution or {}).get(
+                    "confirmed_by_reviewer"
+                ),
                 "registration_ids": sorted(
                     item["registration_id"]
                     for item in (resolution or {}).get("registrations", [])
@@ -159,7 +191,7 @@ async def guard(state: WorkflowState) -> Command[Literal["tools", "model"]]:
                 )
             elif {
                 key: sorted(args.get(key) or [])
-                if key.endswith("_ids")
+                if key.endswith("_ids") or key == "validation_advisories"
                 else args.get(key)
                 for key in expected
             } != expected:
@@ -290,7 +322,12 @@ def create_graph(checkpointer: BaseCheckpointSaver) -> CompiledStateGraph:
 
     agent = StateGraph(WorkflowState, context_schema=WorkflowDependencies)
     agent.set_node_defaults(
-        timeout=TimeoutPolicy(run_timeout=config_settings.NODE_TIMEOUT_SECONDS)
+        timeout=TimeoutPolicy(run_timeout=config_settings.NODE_TIMEOUT_SECONDS),
+        retry_policy=RetryPolicy(
+            retry_on=NodeTimeoutError,
+            max_attempts=config_settings.NODE_TIMEOUT_RETRY_ATTEMPTS,
+            initial_interval=config_settings.RETRY_INITIAL_DELAY_SECONDS,
+        ),
     )
     agent.add_node("model", ainvoke_model)
     agent.add_node("guard", guard)

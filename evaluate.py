@@ -44,7 +44,9 @@ def main() -> None:
                         continue
                     problems.append(f"expected a pause at {decision['at']}, found status={view['status']} kind={pending.get('kind')}")
                     break
-                answer = {key: value for key, value in decision.items() if key not in ("at", "optional")}
+                answer = {key: value for key, value in decision.items() if key not in ("at", "optional")} | {
+                    "review_id": pending["review_id"]
+                }
                 view = client.post(f"/workflows/{workflow_id}/resume", json=answer).raise_for_status().json()
                 while view["status"] == "running":
                     if time.monotonic() > deadline:

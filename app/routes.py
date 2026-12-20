@@ -16,15 +16,6 @@ router = APIRouter(prefix="/workflows", tags=["workflows"])
 @router.post("")
 async def create_workflow(request: StartWorkflowRequest, http_request: Request) -> dict:
     runtime = http_request.app.state.workflow_runtime
-    missing = await runtime.deps.store.missing_kinds()
-    if missing:
-        raise HTTPException(
-            status_code=409,
-            detail=(
-                f"Reference data not loaded: {', '.join(kind.value for kind in missing)}. "
-                "Load it first with POST /ingestion/ingest"
-            ),
-        )
     await runtime.deps.store.get_raw_event(request.event_id)
     workflow_id = str(uuid4())
     task = asyncio.create_task(
@@ -59,11 +50,17 @@ async def resume_workflow(
     workflow_id: str, http_request: Request, request: HumanReply | None = None
 ) -> dict:
     runtime = http_request.app.state.workflow_runtime
-    if runtime.locks[workflow_id].locked():
+    view = await get_workflow(runtime, workflow_id, include_history=False)
+    if view["status"] == "running":
         raise HTTPException(
-            status_code=409, detail=f"Workflow {workflow_id} is already running"
+            status_code=409,
+            detail=(
+                "This workflow is already processing another reply or step, so your reply "
+                "was not applied; wait for it to pause again and answer the question shown then"
+                if request is not None
+                else f"Workflow {workflow_id} is already running"
+            ),
         )
-    view = await get_workflow(runtime, workflow_id)
     waiting = view["pending_review"] is not None
     if waiting and request is None:
         raise HTTPException(
@@ -75,7 +72,15 @@ async def resume_workflow(
             status_code=409,
             detail=f"Workflow {workflow_id} is not waiting for a human reply",
         )
-    if view["status"] in ("completed", "rejected", "incomplete"):
+    if request is not None and request.review_id != view["pending_review"]["review_id"]:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "This reply answers a review that is no longer open; "
+                "reload the workflow and answer the current question"
+            ),
+        )
+    if view["status"] in ("completed", "withheld", "rejected", "incomplete"):
         return view
     task = asyncio.create_task(
         run_workflow(

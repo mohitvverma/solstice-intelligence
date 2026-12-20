@@ -29,3 +29,8 @@ WORKING_NOTES.md
 # Web app
 webapp-react/node_modules/
 webapp-react/dist/
+
+# QA runtime databases and logs
+qa/runtime/
+qa/logs/
+.remember/

@@ -1,3 +1,4 @@
+import itertools
 import json
 from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator
@@ -5,6 +6,7 @@ from typing import Any, AsyncIterator
 from fastapi import HTTPException
 from langchain_core.messages import AIMessage, ToolMessage
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+from langgraph.types import Command
 from loguru import logger
 
 from app.core.db.client import ReferenceDataStore
@@ -23,13 +25,18 @@ async def run_workflow(
             f"[{workflow_id}] run started | "
             f"{'new workflow' if isinstance(graph_input, dict) else 'resuming from the last checkpoint'}"
         )
+        config = {"configurable": {"thread_id": workflow_id}}
+        if isinstance(graph_input, Command) and not any(
+            task.interrupts for task in (await runtime.graph.aget_state(config)).tasks
+        ):
+            logger.warning(
+                f"[{workflow_id}] reply dropped: no review is open any more (another reply settled it)"
+            )
+            return
         try:
             await runtime.graph.ainvoke(
                 graph_input,
-                {
-                    "configurable": {"thread_id": workflow_id},
-                    "recursion_limit": config_settings.GRAPH_RECURSION_LIMIT,
-                },
+                {**config, "recursion_limit": config_settings.GRAPH_RECURSION_LIMIT},
                 context=runtime.deps,
             )
         except Exception as exc:
@@ -40,7 +47,11 @@ async def run_workflow(
     logger.info(f"[{workflow_id}] run settled")
 
 
-async def get_workflow(runtime: WorkflowRuntime, workflow_id: str) -> dict[str, Any]:
+async def get_workflow(
+    runtime: WorkflowRuntime, workflow_id: str, include_history: bool = True
+) -> dict[str, Any]:
+    lock = runtime.locks.get(workflow_id)
+    running = lock is not None and lock.locked()
     snapshot = await runtime.graph.aget_state(
         {"configurable": {"thread_id": workflow_id}}
     )
@@ -53,13 +64,18 @@ async def get_workflow(runtime: WorkflowRuntime, workflow_id: str) -> dict[str, 
     messages = values.get("messages", [])
     timings: dict[str, tuple[str, str]] = {}
     failed_attempts: dict[str, int] = {}
+    recovered_errors: list[dict[str, Any]] = []
     started_at = None
-    history = [
-        checkpoint
-        async for checkpoint in runtime.graph.aget_state_history(
-            {"configurable": {"thread_id": workflow_id}}
-        )
-    ]
+    history = (
+        [
+            checkpoint
+            async for checkpoint in runtime.graph.aget_state_history(
+                {"configurable": {"thread_id": workflow_id}}
+            )
+        ]
+        if include_history
+        else []
+    )
     for checkpoint in reversed(history):
         checkpoint_messages = checkpoint.values.get("messages", [])
         for message in checkpoint_messages:
@@ -67,6 +83,18 @@ async def get_workflow(runtime: WorkflowRuntime, workflow_id: str) -> dict[str, 
                 message.id, (started_at or checkpoint.created_at, checkpoint.created_at)
             )
         for task in checkpoint.tasks:
+            if (
+                task.error
+                and checkpoint.config["configurable"]["checkpoint_id"]
+                != snapshot.config["configurable"]["checkpoint_id"]
+            ):
+                recovered_errors.append(
+                    {
+                        "node": task.name,
+                        "error": str(task.error)[:500],
+                        "at": checkpoint.created_at,
+                    }
+                )
             if task.error and task.name == "tools":
                 answered = {
                     message.tool_call_id
@@ -94,8 +122,8 @@ async def get_workflow(runtime: WorkflowRuntime, workflow_id: str) -> dict[str, 
             "started_at": timings.get(message.id, (None, None))[0],
             "ended_at": timings.get(message.id, (None, None))[1],
             "retry_count": failed_attempts.get(f"model@{index}", 0),
-            "tool_calls": [call["name"] for call in message.tool_calls],
-            "references": [call["name"] for call in message.tool_calls],
+            "tool_calls": requested,
+            "references": requested,
             "latency_ms": (message.response_metadata.get("metrics") or {}).get(
                 "latencyMs"
             ),
@@ -137,6 +165,23 @@ async def get_workflow(runtime: WorkflowRuntime, workflow_id: str) -> dict[str, 
         for envelope in [
             json.loads(message.content) if isinstance(message, ToolMessage) else {}
         ]
+        for requested in [
+            [call["name"] for call in message.tool_calls]
+            + [
+                following.name
+                for following in itertools.takewhile(
+                    lambda item: not isinstance(item, AIMessage),
+                    messages[index + 1 :],
+                )
+                if isinstance(following, ToolMessage)
+                and following.tool_call_id
+                not in {call["id"] for call in message.tool_calls}
+                and json.loads(following.content)["metadata"].get("blocked_by")
+                == "guard"
+            ]
+            if isinstance(message, AIMessage)
+            else []
+        ]
     ]
     usage = UsageTotals()
     for entry in trace:
@@ -145,11 +190,27 @@ async def get_workflow(runtime: WorkflowRuntime, workflow_id: str) -> dict[str, 
         task for task in snapshot.tasks if task.error and task.result is None
     ]
     review_requests = [
-        pending.value for task in snapshot.tasks for pending in task.interrupts
+        {
+            **pending.value,
+            "review_id": pending.value.get("review_id")
+            or next(
+                (
+                    call["id"]
+                    for message in reversed(messages)
+                    if isinstance(message, AIMessage)
+                    for call in message.tool_calls
+                    if call["name"] == "request_human_review"
+                ),
+                None,
+            ),
+        }
+        for task in snapshot.tasks
+        for pending in task.interrupts
     ]
     validation = values.get("validation") or {}
     reviews = values.get("reviews", [])
-    if runtime.locks[workflow_id].locked():
+    draft = values.get("scribe_draft")
+    if running:
         status = "running"
     elif failed_tasks:
         status = "failed"
@@ -161,9 +222,9 @@ async def get_workflow(runtime: WorkflowRuntime, workflow_id: str) -> dict[str, 
         review["decision"] == "deny" for review in reviews
     ):
         status = "rejected"
-    elif values.get("scribe_draft") is not None or (
-        validation and values["run_mode"] == "validate_only"
-    ):
+    elif draft is not None and draft["status"] == "withheld":
+        status = "withheld"
+    elif draft is not None or (validation and values["run_mode"] == "validate_only"):
         status = "completed"
     else:
         status = "incomplete"
@@ -171,13 +232,19 @@ async def get_workflow(runtime: WorkflowRuntime, workflow_id: str) -> dict[str, 
         "workflow_id": workflow_id,
         "event_id": values["event_id"],
         "status": status,
-        "current_step": trace[-1]["node"] if trace else None,
+        "current_step": ", ".join(trace[-1]["tool_calls"])
+        if running and trace and trace[-1]["kind"] == "llm" and trace[-1]["tool_calls"]
+        else next(
+            (entry["node"] for entry in reversed(trace) if entry["kind"] == "tool"),
+            "orchestrator" if trace else None,
+        ),
         "pending_review": review_requests[0]
-        if review_requests and not failed_tasks
+        if review_requests and not failed_tasks and not running
         else None,
         "errors": [
             {"node": task.name, "error": str(task.error)[:500]} for task in failed_tasks
         ],
+        "recovered_errors": recovered_errors,
         "checkpoint_id": snapshot.config["configurable"]["checkpoint_id"],
         "usage": usage.model_dump(),
         "trace": trace,

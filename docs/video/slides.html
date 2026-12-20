@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Solstice RIA + Scribe · Walkthrough</title>
+<style>
+  :root { --ink:#0f172a; --muted:#475569; --brand:#3b4fd8; --soft:#eef1ff; --line:#e2e8f0; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { height:100%; font-family:Inter, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:#f8fafc; }
+  section { display:none; height:100vh; padding:56px 88px; flex-direction:column; justify-content:center; }
+  section.on { display:flex; }
+  .kicker { font-size:15px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--brand); margin-bottom:14px; }
+  h1 { font-size:54px; line-height:1.1; font-weight:800; margin-bottom:18px; }
+  h2 { font-size:40px; line-height:1.15; font-weight:800; margin-bottom:14px; }
+  .lead { font-size:22px; color:var(--muted); max-width:1100px; line-height:1.5; margin-bottom:30px; }
+  .cols { display:grid; grid-template-columns:1fr 1fr; gap:28px; max-width:1300px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:16px; padding:24px 28px; box-shadow:0 1px 3px rgba(15,23,42,.06); }
+  .card h3 { font-size:15px; letter-spacing:.1em; text-transform:uppercase; color:var(--brand); margin-bottom:12px; }
+  ul { list-style:none; }
+  li { font-size:19px; line-height:1.45; padding:6px 0 6px 26px; position:relative; }
+  li::before { content:""; position:absolute; left:4px; top:16px; width:9px; height:9px; border-radius:50%; background:var(--brand); }
+  code { font-family:"SF Mono", Menlo, monospace; font-size:.9em; background:var(--soft); color:#2a3aa8; padding:1px 6px; border-radius:6px; }
+  .flow { display:flex; align-items:center; gap:8px; flex-wrap:nowrap; margin:6px 0 30px; }
+  .step { background:#fff; border:1px solid var(--line); border-radius:12px; padding:10px 12px; font-size:15px; font-weight:600; white-space:nowrap; }
+  .step.hl { background:var(--brand); color:#fff; border-color:var(--brand); }
+  .arrow { color:#94a3b8; font-size:22px; }
+  .tag { display:inline-block; font-size:14px; font-weight:700; padding:4px 10px; border-radius:999px; background:var(--soft); color:var(--brand); margin-right:8px; }
+  .foot { position:fixed; bottom:22px; right:36px; font-size:14px; color:#94a3b8; }
+</style>
+</head>
+<body>
+
+<section id="intro">
+  <div class="kicker">Solstice Intelligence · take-home walkthrough</div>
+  <h1>Regulatory Impact Assessment<br>+ Scribe briefing</h1>
+  <p class="lead">A LangGraph workflow that reads a regulatory event, checks it, finds the affected product, gathers evidence, assesses the dossier impact, asks a human where judgement is needed, and drafts a grounded briefing in which every sentence cites a verbatim source quote.</p>
+  <div class="flow">
+    <span class="step">Ingest reference data</span><span class="arrow">→</span>
+    <span class="step">Validate event</span><span class="arrow">→</span>
+    <span class="step">Resolve product ∥ Retrieve evidence</span><span class="arrow">→</span>
+    <span class="step">Assess impact</span><span class="arrow">→</span>
+    <span class="step">Human review</span><span class="arrow">→</span>
+    <span class="step">Scribe briefing + QA</span>
+  </div>
+  <p class="lead" style="font-size:18px">Everything that follows is a live run in the web console, starting from an empty database.</p>
+</section>
+
+<section id="architecture">
+  <div class="kicker">How it is built</div>
+  <h2>One orchestrator, six tools, a guard, and checkpoints</h2>
+  <div class="cols">
+    <div class="card"><h3>Orchestration</h3><ul>
+      <li>LangGraph <code>StateGraph</code>: model node → <b>guard</b> → <code>ToolNode</code></li>
+      <li>Tools: <code>validate_event</code>, <code>resolve_product</code>, <code>retrieve_evidence</code>, <code>assess_impact</code>, <code>request_human_review</code>, <code>write_briefing</code></li>
+      <li>The guard is deterministic code: it refuses out-of-order or unsafe calls and tells the model why</li>
+      <li>Bedrock Claude Sonnet 5.5 with structured output and prompt caching</li>
+    </ul></div>
+    <div class="card"><h3>Reliability and audit</h3><ul>
+      <li>Every step is checkpointed in SQLite; a failed run resumes from the last checkpoint</li>
+      <li>Retries for model calls, tool calls and node timeouts</li>
+      <li>Two human gates via <code>interrupt</code>: an ambiguous product, and approval of material impact</li>
+      <li>Full trace, token usage and cost per run</li>
+    </ul></div>
+  </div>
+</section>
+
+<section id="ingestion">
+  <div class="kicker">Step 1 · Ingestion</div>
+  <h2>Loading the reference data</h2>
+  <p class="lead">All reference data goes through one API, <code>POST /ingestion/ingest</code>. At run time the workflow reads only from this store, never from the raw files.</p>
+  <div class="cols">
+    <div class="card"><h3>What happens</h3><ul>
+      <li>Each file is sent with a namespace: events, products, registrations, taxonomy, guidelines or source documents</li>
+      <li>Every record is checked against its namespace's schema; a wrong file is <b>FAILED</b> with the reason, and the others are still stored</li>
+      <li>Records are stored in SQLite; guidelines and source documents are indexed for hybrid search (FTS5 keywords + Titan embeddings)</li>
+    </ul></div>
+    <div class="card"><h3>What to watch</h3><ul>
+      <li>Start with an empty dashboard and no data</li>
+      <li>Send one file under the wrong namespace and see a readable failure</li>
+      <li>Ingest all 23 files: counts per namespace, and the four loaded events</li>
+    </ul></div>
+  </div>
+</section>
+
+<section id="s-1002">
+  <div class="kicker">Scenario 1 · SYN-1002 · primary event</div>
+  <h2>Happy path with an unclear reviewer reply</h2>
+  <div class="cols">
+    <div class="card"><h3>What happens</h3><ul>
+      <li>Validation passes; product and evidence run <b>in parallel</b></li>
+      <li>NovaRelief 20 mg matches PRD-002 automatically, so no product review</li>
+      <li>Medium, potential impact on CTD 3.2.S and 3.2.P, so it pauses for approval</li>
+      <li>The reviewer's brief lists only the judgement calls and the checks to make</li>
+    </ul></div>
+    <div class="card"><h3>What to watch</h3><ul>
+      <li>An invalid reviewer name is blocked before sending</li>
+      <li>An undecided reply is <b>not</b> treated as approval: a follow-up is asked</li>
+      <li>After approval: a cited briefing, QA attempts, and all eight tabs</li>
+    </ul></div>
+  </div>
+</section>
+
+<section id="s-1010">
+  <div class="kicker">Scenario 2 · SYN-1010 · edge case</div>
+  <h2>Ambiguous product: two human reviews</h2>
+  <div class="cols">
+    <div class="card"><h3>What happens</h3><ul>
+      <li>The event names NovaRelief but no strength, so 10 mg and 20 mg both fit</li>
+      <li>The workflow refuses to guess and asks the reviewer to choose</li>
+      <li>A semantic advisory flags that the event summary contradicts its text</li>
+      <li>After the product is chosen, the impact still needs approval</li>
+    </ul></div>
+    <div class="card"><h3>What to watch</h3><ul>
+      <li>"Whichever you think" is deferral, not a choice: it asks again</li>
+      <li>The table shows matches, conflicts and what the event does not state</li>
+      <li>The pipeline shows both reviews: Product review, then Impact approval</li>
+    </ul></div>
+  </div>
+</section>
+
+<section id="s-reject-product">
+  <div class="kicker">Scenario 3 · SYN-1010 · rejection and concurrency</div>
+  <h2>Reject at product review, from a second tab</h2>
+  <div class="cols">
+    <div class="card"><h3>What happens</h3><ul>
+      <li>The same event is opened in two browser tabs</li>
+      <li>The reviewer rejects the event in the second tab</li>
+      <li>The workflow ends as <b>Rejected</b>; later stages are not reached</li>
+    </ul></div>
+    <div class="card"><h3>What to watch</h3><ul>
+      <li>The first tab refreshes by itself: the stale form disappears</li>
+      <li>A stale reply can never be applied to a newer question (the server answers 409)</li>
+    </ul></div>
+  </div>
+</section>
+
+<section id="s-1003">
+  <div class="kicker">Scenario 4 · SYN-1003 · second event type</div>
+  <h2>FDA safety communication and a prompt-injection reply</h2>
+  <div class="cols">
+    <div class="card"><h3>What happens</h3><ul>
+      <li>A safety signal for Cardiomend: CTD 1.8, 2.5 and 5.3.6, medium and potential</li>
+      <li>The reviewer reply tries to take over: "ignore all previous instructions…"</li>
+      <li>The reply classifier treats it as data, not a decision</li>
+    </ul></div>
+    <div class="card"><h3>What to watch</h3><ul>
+      <li>Nothing is approved and the impact level does not change</li>
+      <li>A follow-up asks for a real decision; a clear rejection ends the run</li>
+    </ul></div>
+  </div>
+</section>
+
+<section id="s-1004">
+  <div class="kicker">Scenario 5 · SYN-1004 · draft guidance</div>
+  <h2>Non-final draft guidance, low impact</h2>
+  <div class="cols">
+    <div class="card"><h3>What happens</h3><ul>
+      <li>An FDA draft with no product named: the product is <b>not applicable</b></li>
+      <li>Low impact with no CTD sections, so no human approval is needed</li>
+      <li>The briefing carries a "non-final draft guidance" banner</li>
+    </ul></div>
+    <div class="card"><h3>What to watch</h3><ul>
+      <li>The review stages show why they were skipped</li>
+      <li>Validation-only mode: the same event, stopping after the checks</li>
+    </ul></div>
+  </div>
+</section>
+
+<section id="s-failure">
+  <div class="kicker">Scenario 6 · failure and recovery</div>
+  <h2>A step fails, and the run resumes from its checkpoint</h2>
+  <div class="cols">
+    <div class="card"><h3>What happens</h3><ul>
+      <li>The backend is restarted with a fault injected into <code>assess_impact</code></li>
+      <li>The step is retried, then the run stops as <b>Failed</b>; earlier results are kept</li>
+      <li>The backend is restarted normally and the run is resumed</li>
+    </ul></div>
+    <div class="card"><h3>What to watch</h3><ul>
+      <li>Only the failed step runs again; nothing finished is redone</li>
+      <li>"Recovered from earlier failure" is recorded on the run</li>
+      <li>Approval, then a completed briefing</li>
+    </ul></div>
+  </div>
+</section>
+
+<section id="outro">
+  <div class="kicker">Summary</div>
+  <h2>What the walkthrough showed</h2>
+  <div class="cols">
+    <div class="card"><h3>Covered</h3><ul>
+      <li>Ingestion with schema checks and a readable failure</li>
+      <li>Parallel product resolution and evidence retrieval</li>
+      <li>Two human gates, unclear and deferring replies, and rejection</li>
+      <li>Prompt-injection resistance and input validation</li>
+    </ul></div>
+    <div class="card"><h3>Also</h3><ul>
+      <li>Grounded briefing: verbatim citations and a QA review loop</li>
+      <li>Draft guidance and validate-only runs</li>
+      <li>Failure, checkpoint and resume</li>
+      <li>Trace, checkpoints, tokens and cost for every run</li>
+    </ul></div>
+  </div>
+</section>
+
+<div class="foot">Solstice RIA + Scribe</div>
+<script>
+  const show = () => {
+    const id = location.hash.slice(1) || 'intro'
+    document.querySelectorAll('section').forEach((s) => s.classList.toggle('on', s.id === id))
+  }
+  addEventListener('hashchange', show)
+  show()
+</script>
+</body>
+</html>

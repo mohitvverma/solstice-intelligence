@@ -5,6 +5,7 @@ export type WorkflowStatus =
   | 'interrupted'
   | 'rejected'
   | 'completed'
+  | 'withheld'
   | 'incomplete'
 
 export interface Usage {
@@ -32,7 +33,7 @@ export interface TraceEntry {
 
 export interface ValidationFlag {
   code: string
-  severity: 'error' | 'warning' | 'info'
+  severity: 'error' | 'warning' | 'info' | 'advisory'
   field: string
   message: string
   detected_by?: string
@@ -41,6 +42,8 @@ export interface ValidationFlag {
 export interface Validation {
   status: 'passed' | 'review' | 'failed'
   flags: ValidationFlag[]
+  advisories?: ValidationFlag[]
+  review_required?: boolean
   event: Record<string, unknown> | null
 }
 
@@ -51,6 +54,7 @@ export interface Candidate {
   disposition: 'selected' | 'viable' | 'rejected'
   matched_attributes: string[]
   mismatched_attributes: string[]
+  unstated_attributes?: string[]
   rationale: string
 }
 
@@ -134,6 +138,8 @@ export interface QaIssue {
   code: string
   message: string
   reference: string | null
+  claim_text?: string
+  supporting_quote?: string
 }
 
 export interface QaAttempt {
@@ -156,6 +162,7 @@ export interface ScribeDraft {
 }
 
 export interface Review {
+  review_id?: string
   kind: 'product_resolution' | 'impact_approval'
   decision: 'confirm' | 'deny' | 'unclear'
   reviewer: string
@@ -166,9 +173,11 @@ export interface Review {
 }
 
 export interface PendingReview {
+  review_id: string
   kind: 'product_resolution' | 'impact_approval'
   event_id: string
   summary: string
+  points_to_check?: string[]
   question: string
   candidates: {
     product_id: string
@@ -198,6 +207,7 @@ export interface WorkflowView {
   current_step: string | null
   pending_review: PendingReview | null
   errors: { node: string; error: string }[]
+  recovered_errors?: { node: string; error: string; at: string }[]
   checkpoint_id: string
   usage: Usage
   trace: TraceEntry[]
@@ -232,7 +242,7 @@ export interface WorkflowHistory {
 }
 
 export interface ReferenceSummary {
-  missing_kinds: string[]
+  record_counts: Record<string, number>
   events: {
     event_id: string
     title: string | null
@@ -272,4 +282,21 @@ export interface IngestionResult {
   chunk_count: number
   status: 'COMPLETED' | 'FAILED'
   error_detail: string | null
+}
+
+export interface ReviewReply {
+  review_id: string
+  reviewer: string
+  response: string
+}
+
+export interface UiConfig {
+  reviewer_max_length: number
+  reviewer_pattern: string
+  reviewer_rule: string
+  reply_max_length: number
+  namespaces: Namespace[]
+  approval_gate_enabled: boolean
+  approval_required_levels: string[]
+  max_review_clarifications: number
 }

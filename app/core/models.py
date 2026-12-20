@@ -70,14 +70,14 @@ class RegulatoryEvent(ReferenceRecord):
 
     event_id: str = Field(min_length=1)
     source: str
-    title: str
+    title: str = Field(min_length=1)
     publication_date: date
     effective_date: date | None
     document_type: str
     status: str
     url: str
-    summary: str
-    full_text: str
+    summary: str = Field(min_length=1)
+    full_text: str = Field(min_length=1)
     products_mentioned: list[str]
     active_ingredients: list[str]
     strength: str | None
@@ -86,3 +86,20 @@ class RegulatoryEvent(ReferenceRecord):
     regulatory_domains: list[str]
     extraction_confidence: float
     source_reference: str
+
+    @property
+    def evidence_text(self) -> str:
+        return "\n".join(
+            [
+                f"Title: {self.title}",
+                f"Issued by: {self.source} | Reference: {self.source_reference} | Document type: {self.document_type}",
+                f"Status: {self.status} | Publication date: {self.publication_date.isoformat()} | "
+                f"Effective date: {self.effective_date.isoformat() if self.effective_date else 'not stated'}",
+                f"Products mentioned: {', '.join(self.products_mentioned) or 'none'} | "
+                f"Active ingredients: {', '.join(self.active_ingredients) or 'none'} | "
+                f"Strength: {self.strength or 'not stated'} | Dosage form: {self.dosage_form or 'not stated'}",
+                f"Regulatory domains: {', '.join(self.regulatory_domains) or 'none'}",
+                f"Summary: {self.summary}",
+                f"Text: {self.full_text}",
+            ]
+        )

@@ -80,19 +80,11 @@ class ReferenceDataStore:
         )
         return results
 
-    async def missing_kinds(self) -> list[ReferenceKind]:
-        cursor = await self._conn.execute("SELECT DISTINCT kind FROM reference_records")
-        present = {kind for (kind,) in await cursor.fetchall()}
-        return [
-            kind
-            for kind in (
-                ReferenceKind.PRODUCTS,
-                ReferenceKind.REGISTRATIONS,
-                ReferenceKind.GUIDELINES,
-                ReferenceKind.TAXONOMY,
-            )
-            if kind.value not in present
-        ]
+    async def record_counts(self) -> dict[str, int]:
+        cursor = await self._conn.execute(
+            "SELECT kind, COUNT(*) FROM reference_records GROUP BY kind ORDER BY kind"
+        )
+        return {kind: count for kind, count in await cursor.fetchall()}
 
     async def _records[RecordT: BaseModel](
         self, kind: ReferenceKind, model: type[RecordT]

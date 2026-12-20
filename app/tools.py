@@ -27,6 +27,14 @@ from app.models import (
     ReviewVerdict,
     WorkflowDependencies,
 )
+from app.state_schema import (
+    GuidelineRetrieval,
+    ImpactAssessment,
+    ProductResolution,
+    ReviewDecision,
+    ScribeDraft,
+    ValidationResult,
+)
 from app.prompts.agent_prompts import (
     BRIEFING_PROMPT,
     BRIEFING_REVIEW_PROMPT,
@@ -47,10 +55,11 @@ async def validate_event(
     """Run the deterministic validation checks on a regulatory event and record the result.
 
     Deterministic checks cover schema, identity, provenance, status, date consistency, extraction
-    confidence and whether the source document is loaded; a model then reads an event that passed
-    them for semantic problems (a summary or fields that contradict the text, embedded instructions,
-    implausible content). Errors fail the event and finish the workflow; warnings, including every
-    model finding, make the impact assessment need human approval; info flags are only recorded.
+    confidence and whether the source document is loaded, and alone decide the status (passed, review
+    or failed). A model then reads an event that passed them for semantic problems (a summary or fields
+    that contradict the text, embedded instructions, implausible content) and records them as
+    advisories, which never change the status. Errors fail the event and finish the workflow; warnings
+    and advisories make the impact assessment need human approval; info flags are only recorded.
 
     Args:
         event_id: The ID of the event under assessment, as given in the opening instruction.
@@ -97,16 +106,22 @@ async def validate_event(
                         "message": f"{name} is empty",
                     }
                 )
-        if event.status not in ("final", "draft"):
+        if event.status not in config_settings.KNOWN_EVENT_STATUSES:
             flags.append(
                 {
                     "code": "unrecognized_status",
                     "severity": "warning",
                     "field": "status",
-                    "message": f"status {event.status!r} is not final or draft; it is treated as final",
+                    "message": (
+                        f"status {event.status!r} is not one of {config_settings.KNOWN_EVENT_STATUSES}; "
+                        f"it is treated as {'non-final' if event.status in config_settings.NON_FINAL_STATUSES else 'final'}"
+                    ),
                 }
             )
-        if event.effective_date is None and event.status == "draft":
+        if (
+            event.effective_date is None
+            and event.status in config_settings.NON_FINAL_STATUSES
+        ):
             flags.append(
                 {
                     "code": "effective_date_absent_for_draft",
@@ -168,6 +183,7 @@ async def validate_event(
             )
 
     usage = UsageTotals()
+    advisories: list[dict[str, Any]] = []
     if event is not None and not any(flag["severity"] == "error" for flag in flags):
         try:
             review, usage = await generate_checked(
@@ -207,10 +223,10 @@ async def validate_event(
                     }
                 )
             ) from exc
-        flags += [
+        advisories = [
             {
                 "code": finding.code,
-                "severity": "warning",
+                "severity": "advisory",
                 "field": finding.field,
                 "message": finding.message,
                 "detected_by": "model",
@@ -226,16 +242,19 @@ async def validate_event(
         if "warning" in severities
         else "passed"
     )
-    validation = {
+    review_required = status == "review" or bool(advisories)
+    validation: ValidationResult = {
         "status": status,
         "flags": flags,
+        "advisories": advisories,
+        "review_required": status != "failed" and review_required,
         "event": event.model_dump(mode="json")
         if event and status != "failed"
         else None,
     }
     logger.info(
         f"[{runtime.execution_info.thread_id}] validate_event | event={event_id} status={status} "
-        f"flags={[flag['code'] for flag in flags]}"
+        f"flags={[flag['code'] for flag in flags]} advisories={[item['code'] for item in advisories]}"
     )
     return Command(
         update={
@@ -245,11 +264,18 @@ async def validate_event(
                     content=json.dumps(
                         {
                             "success": status != "failed",
-                            "message": {
-                                "passed": "The event passed validation.",
-                                "review": "The event passed validation with warnings; its impact assessment will need human approval.",
-                                "failed": "The event failed validation. The workflow is finished.",
-                            }[status],
+                            "message": "The event failed validation. The workflow is finished."
+                            if status == "failed"
+                            else (
+                                f"The event passed the deterministic checks{' with warnings' if status == 'review' else ''}"
+                                f"{'; the semantic review raised advisories ' + ', '.join(item['code'] for item in advisories) if advisories else ''}. "
+                                + (
+                                    "Its impact assessment will need human approval. When you call assess_impact, "
+                                    "pass validation_status and the advisory codes exactly as recorded here."
+                                    if review_required
+                                    else "When you call assess_impact, pass validation_status passed and no advisory codes."
+                                )
+                            ),
                             "data": validation,
                             "metadata": {
                                 "tool": "validate_event",
@@ -409,6 +435,56 @@ async def resolve_product(
                         "a matched resolution must select the single consistent product",
                     ),
                     (
+                        reviewer_product_id is None
+                        and any(
+                            item.consistent
+                            and item.product_id in products
+                            and any(
+                                stated is not None
+                                and stated.casefold() != catalogued.casefold()
+                                for stated, catalogued in (
+                                    (
+                                        event.strength,
+                                        products[item.product_id].strength,
+                                    ),
+                                    (
+                                        event.dosage_form,
+                                        products[item.product_id].dosage_form,
+                                    ),
+                                )
+                            )
+                            for item in answer.judgements
+                        ),
+                        "a product whose catalogue strength or dosage form differs from the one "
+                        "the event states cannot be consistent",
+                    ),
+                    (
+                        reviewer_product_id is None
+                        and bool(
+                            {
+                                product_id
+                                for product_id in candidate_ids
+                                if products[product_id].brand_name.casefold()
+                                in {name.casefold() for name in event.products_mentioned}
+                                and (
+                                    not event.active_ingredients
+                                    or products[product_id].active_ingredient.casefold()
+                                    in {
+                                        name.casefold()
+                                        for name in event.active_ingredients
+                                    }
+                                )
+                                and event.strength
+                                in (None, products[product_id].strength)
+                                and event.dosage_form
+                                in (None, products[product_id].dosage_form)
+                            }
+                            - viable
+                        ),
+                        "every candidate whose catalogue brand, active ingredient, strength and "
+                        "dosage form equal everything the event states must be judged consistent",
+                    ),
+                    (
                         answer.status != "matched"
                         and answer.selected_product_id is not None,
                         f"a {answer.status} resolution must not select a product",
@@ -491,7 +567,7 @@ async def resolve_product(
         else {item.product_id for item in answer.judgements if item.consistent}
     )
     scope = {item.registration_id: item for item in answer.registration_scope}
-    resolution = {
+    resolution: ProductResolution = {
         "status": status,
         "selected_product_id": selected,
         "confidence": answer.confidence if status in ("matched", "ambiguous") else None,
@@ -514,6 +590,7 @@ async def resolve_product(
                 else "rejected",
                 "matched_attributes": item.matched_attributes,
                 "mismatched_attributes": item.conflicting_attributes,
+                "unstated_attributes": item.unstated_attributes,
                 "rationale": item.rationale,
             }
             for item in answer.judgements
@@ -546,7 +623,7 @@ async def resolve_product(
                             "success": True,
                             "message": "The product is ambiguous. Call request_human_review with the viable candidates."
                             if status == "ambiguous"
-                            else "Product resolution recorded. Continue with retrieve_evidence.",
+                            else "Product resolution recorded. Call assess_impact once the evidence is recorded as well.",
                             "data": {
                                 "status": status,
                                 "selected_product_id": selected,
@@ -630,11 +707,14 @@ async def retrieve_evidence(
                     "reason": f"authority {guideline.authority} differs from the event source {event.source}",
                 }
             )
-        elif guideline.status != "final" and event.status != "draft":
+        elif (
+            guideline.status in config_settings.NON_FINAL_STATUSES
+            or guideline.status not in config_settings.KNOWN_EVENT_STATUSES
+        ) and event.status not in config_settings.NON_FINAL_STATUSES:
             excluded.append(
                 {
                     "evidence_id": guideline.guideline_id,
-                    "reason": f"guideline status is {guideline.status}; non-final guidelines apply only to draft events",
+                    "reason": f"guideline status is {guideline.status}; only final guidelines apply to a final event",
                 }
             )
         elif guideline.effective_date > event.publication_date:
@@ -791,25 +871,12 @@ async def retrieve_evidence(
             "authority": event.source,
             "status": event.status,
             "source_reference": None,
-            "excerpt": "\n".join(
-                [
-                    f"Title: {event.title}",
-                    f"Issued by: {event.source} | Reference: {event.source_reference} | Document type: {event.document_type}",
-                    f"Status: {event.status} | Publication date: {event.publication_date.isoformat()} | "
-                    f"Effective date: {event.effective_date.isoformat() if event.effective_date else 'not stated'}",
-                    f"Products mentioned: {', '.join(event.products_mentioned) or 'none'} | "
-                    f"Active ingredients: {', '.join(event.active_ingredients) or 'none'} | "
-                    f"Strength: {event.strength or 'not stated'} | Dosage form: {event.dosage_form or 'not stated'}",
-                    f"Regulatory domains: {', '.join(event.regulatory_domains) or 'none'}",
-                    f"Summary: {event.summary}",
-                    f"Text: {event.full_text}",
-                ]
-            ),
+            "excerpt": event.evidence_text,
             "relevance": "The validated event record under assessment",
             "retrieval_score": None,
         }
     ]
-    retrieval = {
+    retrieval: GuidelineRetrieval = {
         "queries": queries,
         "eligible_ids": sorted(guidelines),
         "candidate_ids": list(candidates),
@@ -838,7 +905,7 @@ async def retrieve_evidence(
                     content=json.dumps(
                         {
                             "success": True,
-                            "message": "Evidence recorded. Cite only these evidence IDs from now on. Continue with assess_impact.",
+                            "message": "Evidence recorded. Cite only these evidence IDs from now on. Call assess_impact once the product resolution is settled.",
                             "data": [
                                 {
                                     "evidence_id": item["evidence_id"],
@@ -869,26 +936,31 @@ async def retrieve_evidence(
 async def assess_impact(
     event_id: str,
     validation_status: Literal["passed", "review"],
+    validation_advisories: list[str],
     product_status: Literal["matched", "no_match", "not_applicable"],
     product_id: str | None,
+    product_confirmed_by_reviewer: bool,
     registration_ids: list[str],
     evidence_ids: list[str],
     runtime: ToolRuntime[WorkflowDependencies],
 ) -> Command:
     """Assess and record the regulatory impact of the event on the product's dossiers.
 
-    Gives a model the event, the product resolution, the recorded evidence, the full CTD taxonomy and
-    related events found by hybrid search, and checks its structured assessment: CTD codes from the
-    taxonomy, only recorded evidence cited, non-final guidance never confirmed, no product match means
-    undetermined, and no medium or high impact without a registration in scope. A medium or high
-    impact, or an event whose validation status is review, needs request_human_review before the
-    briefing. An undetermined impact withholds the briefing and finishes the workflow.
+    Gives a model the event, the validation outcome, the product resolution, the recorded evidence,
+    the full CTD taxonomy and related events found by hybrid search, and checks its structured
+    assessment: CTD codes from the taxonomy, only recorded evidence cited, non-final guidance never
+    confirmed, no product match means undetermined, and no medium or high impact without a
+    registration in scope. An impact at a level that requires approval, a validation status of review,
+    or any validation advisory needs request_human_review before the briefing. An undetermined impact
+    withholds the briefing and finishes the workflow.
 
     Args:
         event_id: The ID of the event under assessment.
-        validation_status: The status validate_event recorded, passed or review.
+        validation_status: The status validate_event recorded from its deterministic checks, passed or review.
+        validation_advisories: The codes of the advisories validate_event recorded from its semantic review; empty when there are none.
         product_status: The recorded product resolution status, matched (including a reviewer-confirmed match), no_match or not_applicable.
         product_id: The recorded selected product_id when product_status is matched, otherwise null.
+        product_confirmed_by_reviewer: True when the recorded product resolution was confirmed by a human reviewer.
         registration_ids: The registration IDs the recorded product resolution put in the event's scope.
         evidence_ids: Every evidence ID recorded by retrieve_evidence.
     """
@@ -906,20 +978,7 @@ async def assess_impact(
             f"SRC:{reference}": document.text
             for reference, document in documents.items()
         },
-        f"EVT:{event.event_id}": "\n".join(
-            [
-                f"Title: {event.title}",
-                f"Issued by: {event.source} | Reference: {event.source_reference} | Document type: {event.document_type}",
-                f"Status: {event.status} | Publication date: {event.publication_date.isoformat()} | "
-                f"Effective date: {event.effective_date.isoformat() if event.effective_date else 'not stated'}",
-                f"Products mentioned: {', '.join(event.products_mentioned) or 'none'} | "
-                f"Active ingredients: {', '.join(event.active_ingredients) or 'none'} | "
-                f"Strength: {event.strength or 'not stated'} | Dosage form: {event.dosage_form or 'not stated'}",
-                f"Regulatory domains: {', '.join(event.regulatory_domains) or 'none'}",
-                f"Summary: {event.summary}",
-                f"Text: {event.full_text}",
-            ]
-        ),
+        f"EVT:{event.event_id}": event.evidence_text,
     }
     if set(evidence_ids) - set(texts) or (product_status == "matched") != (
         product_id is not None
@@ -973,10 +1032,14 @@ async def assess_impact(
                     "summary": event.summary,
                     "full_text": event.full_text,
                 },
-                "validation_status": validation_status,
+                "validation": {
+                    "status_from_deterministic_checks": validation_status,
+                    "semantic_advisory_codes": validation_advisories,
+                },
                 "product_resolution": {
                     "status": product_status,
                     "product_id": product_id,
+                    "confirmed_by_reviewer": product_confirmed_by_reviewer,
                     "registrations_in_scope": registration_ids,
                 },
                 "recorded_evidence": {
@@ -1047,7 +1110,8 @@ async def assess_impact(
                         "related_event_ids must come from the related events given",
                     ),
                     (
-                        event.status == "draft" and answer.impact_type == "confirmed",
+                        event.status in config_settings.NON_FINAL_STATUSES
+                        and answer.impact_type == "confirmed",
                         "non-final draft guidance cannot produce a confirmed impact",
                     ),
                     (
@@ -1083,7 +1147,7 @@ async def assess_impact(
         ) from exc
 
     withheld = answer.impact_level == "undetermined"
-    impact = {
+    impact: ImpactAssessment = {
         "impact_level": answer.impact_level,
         "impact_type": answer.impact_type,
         "domains": list(dict.fromkeys(answer.domains)),
@@ -1116,7 +1180,9 @@ async def assess_impact(
         "approval_required": config_settings.APPROVAL_GATE_ENABLED
         and not withheld
         and (
-            answer.impact_level in ("medium", "high") or validation_status == "review"
+            answer.impact_level in config_settings.APPROVAL_REQUIRED_LEVELS
+            or validation_status == "review"
+            or bool(validation_advisories)
         ),
     }
     logger.info(
@@ -1129,7 +1195,9 @@ async def assess_impact(
             "impact_assessment": impact,
             "scribe_draft": {
                 "status": "withheld",
-                "banner": NON_FINAL_BANNER if event.status == "draft" else None,
+                "banner": NON_FINAL_BANNER
+                if event.status in config_settings.NON_FINAL_STATUSES
+                else None,
                 "summary": "Draft withheld: the impact assessment is undetermined, so no grounded briefing can be written.",
                 "summary_evidence_ids": [],
                 "summary_citation": None,
@@ -1178,6 +1246,7 @@ async def request_human_review(
     candidate_product_ids: list[str],
     clarification: str | None,
     runtime: ToolRuntime[WorkflowDependencies],
+    points_to_check: list[str] | None = None,
 ) -> Command:
     """Pause the workflow and ask a human reviewer to decide.
 
@@ -1190,7 +1259,8 @@ async def request_human_review(
     Args:
         kind: product_resolution or impact_approval.
         event_id: The ID of the event under assessment.
-        summary: Two or three sentences for the reviewer on what the event is and what needs deciding, with the facts that matter.
+        summary: The judgement calls in this case a reviewer could disagree with and why each was made; never a restatement of the recorded results, which the reviewer already sees.
+        points_to_check: Two to five specific things the reviewer should verify before deciding, each naming the recorded result it concerns, such as a CTD mapping and its evidence, a registration scope decision, a conflicting product attribute, an unresolved item or a related event.
         candidate_product_ids: For product_resolution, the viable candidate product IDs from resolve_product; empty for impact_approval.
         clarification: After an unclear reply, one sentence telling the reviewer what their last reply left open and what to answer; otherwise null.
     """
@@ -1215,6 +1285,14 @@ async def request_human_review(
                 bool(set(candidate_product_ids) - set(products)),
                 f"these candidates are not catalogue products: {sorted(set(candidate_product_ids) - set(products))}",
             ),
+            (
+                points_to_check is not None
+                and (
+                    not 2 <= len(points_to_check) <= 5
+                    or any(not point.strip() for point in points_to_check)
+                ),
+                "give two to five non-empty points_to_check, each tied to a recorded result",
+            ),
         )
         if failed
     ]
@@ -1236,9 +1314,11 @@ async def request_human_review(
         )
 
     request = {
+        "review_id": runtime.tool_call_id,
         "kind": kind,
         "event_id": event_id,
         "summary": summary,
+        "points_to_check": points_to_check or [],
         "question": PRODUCT_REVIEW_QUESTION
         if kind == "product_resolution"
         else IMPACT_APPROVAL_QUESTION,
@@ -1255,18 +1335,47 @@ async def request_human_review(
         "clarification": clarification,
     }
     reply = HumanReply.model_validate(interrupt(request))
-    verdict, usage = await generate_checked(
-        "REVIEW_MODEL_NAME",
-        get_system_message(REVIEW_PROMPT),
-        {"review_request": request, "reviewer_reply": reply.response},
-        ReviewVerdict,
-    )
+    while reply.review_id != request["review_id"]:
+        logger.warning(
+            f"[{runtime.execution_info.thread_id}] request_human_review | reply for review "
+            f"{reply.review_id} ignored; the open review is {request['review_id']}"
+        )
+        reply = HumanReply.model_validate(interrupt(request))
+    try:
+        verdict, usage = await generate_checked(
+            "REVIEW_MODEL_NAME",
+            get_system_message(REVIEW_PROMPT),
+            {
+                "review_request": {
+                    key: value for key, value in request.items() if key != "review_id"
+                },
+                "reviewer_reply": reply.response,
+            },
+            ReviewVerdict,
+        )
+    except ValueError as exc:
+        raise ToolException(
+            json.dumps(
+                {
+                    "success": False,
+                    "message": f"The reviewer's reply could not be classified: {exc}. Ask the reviewer again.",
+                    "data": None,
+                    "metadata": {
+                        "tool": "request_human_review",
+                        "thread_id": runtime.execution_info.thread_id,
+                        "execution_time_ms": int((time.monotonic() - started) * 1000),
+                        "usage": None,
+                    },
+                }
+            )
+        ) from exc
     resolved = verdict.intent == "deny" or (
         verdict.intent == "confirm"
         and (kind == "impact_approval" or verdict.product_id in candidate_product_ids)
     )
     decision = verdict.intent if resolved else "unclear"
-    review = {
+    review: ReviewDecision = {
+        "review_id": request["review_id"],
         "kind": kind,
         "decision": decision,
         "reviewer": reply.reviewer,
@@ -1356,20 +1465,7 @@ async def write_briefing(
             f"SRC:{reference}": document.text
             for reference, document in documents.items()
         },
-        f"EVT:{event.event_id}": "\n".join(
-            [
-                f"Title: {event.title}",
-                f"Issued by: {event.source} | Reference: {event.source_reference} | Document type: {event.document_type}",
-                f"Status: {event.status} | Publication date: {event.publication_date.isoformat()} | "
-                f"Effective date: {event.effective_date.isoformat() if event.effective_date else 'not stated'}",
-                f"Products mentioned: {', '.join(event.products_mentioned) or 'none'} | "
-                f"Active ingredients: {', '.join(event.active_ingredients) or 'none'} | "
-                f"Strength: {event.strength or 'not stated'} | Dosage form: {event.dosage_form or 'not stated'}",
-                f"Regulatory domains: {', '.join(event.regulatory_domains) or 'none'}",
-                f"Summary: {event.summary}",
-                f"Text: {event.full_text}",
-            ]
-        ),
+        f"EVT:{event.event_id}": event.evidence_text,
     }
     taxonomy = {section.section for section in (await store.taxonomy()).sections}
     if set(evidence_ids) - set(texts) or set(ctd_sections) - taxonomy:
@@ -1393,7 +1489,6 @@ async def write_briefing(
         "impact_level": impact_level,
         "impact_type": impact_type,
         "ctd_sections": ctd_sections,
-        "unresolved": unresolved_items,
     }
     usage = UsageTotals()
     attempts: list[dict[str, Any]] = []
@@ -1442,6 +1537,11 @@ async def write_briefing(
                                 or not claim.supporting_quote,
                                 f"{claim_id}: the supporting quote {claim.supporting_quote!r} does not occur verbatim in "
                                 f"{claim.quote_evidence_id}, or that ID is not among the claim's evidence_ids",
+                            ),
+                            (
+                                not 3 <= len(claim.supporting_quote.split()) <= 30,
+                                f"{claim_id}: the supporting quote has {len(claim.supporting_quote.split())} words; it must be "
+                                + "one unbroken run of 3 to 30 words that contains the facts the claim states",
                             ),
                         )
                         if failed
@@ -1505,6 +1605,10 @@ async def write_briefing(
                             "code": f"claim_{item.verdict}",
                             "message": f"{item.claim_id}: {item.explanation}",
                             "reference": item.claim_id,
+                            "claim_text": dict(claims)[item.claim_id].text,
+                            "supporting_quote": dict(claims)[
+                                item.claim_id
+                            ].supporting_quote,
                         }
                         for item in review.claims
                         if item.verdict != "supported"
@@ -1531,7 +1635,9 @@ async def write_briefing(
         ) from exc
 
     passed = attempts[-1]["passed"]
-    banner = NON_FINAL_BANNER if event.status == "draft" else None
+    banner = (
+        NON_FINAL_BANNER if event.status in config_settings.NON_FINAL_STATUSES else None
+    )
     verified = {
         claim_id: {
             "text": claim.text,
@@ -1553,7 +1659,7 @@ async def write_briefing(
             ),
         ]
     }
-    scribe_draft = (
+    scribe_draft: ScribeDraft = (
         {
             "status": "drafted",
             "banner": banner,

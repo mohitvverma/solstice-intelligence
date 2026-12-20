@@ -1,10 +1,12 @@
-import { Database, FileSearch, LayoutDashboard, PlayCircle } from 'lucide-react'
+import { Database, LayoutDashboard, PlayCircle, ShieldCheck } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { useWorkflowStore } from '../store/workflowStore'
+import { stepLabel } from './Progress'
 import { StatusBadge } from './StatusBadge'
 
 export function Sidebar() {
   const workflows = useWorkflowStore((s) => s.workflows)
+  const backendDown = useWorkflowStore((s) => s.backendDown)
 
   const links = [
     { to: '/', label: 'Dashboard', Icon: LayoutDashboard },
@@ -13,23 +15,25 @@ export function Sidebar() {
   ]
 
   return (
-    <aside className="flex h-screen w-72 shrink-0 flex-col bg-slate-900 text-slate-100">
-      <div className="border-b border-white/10 px-4 py-4">
-        <div className="flex items-center gap-2 text-base font-semibold">
-          <FileSearch size={18} className="text-indigo-300" />
-          Solstice RIA + Scribe
+    <aside className="flex h-screen w-72 shrink-0 flex-col bg-ink-950 text-slate-200">
+      <div className="flex items-center gap-3 px-5 pb-5 pt-6">
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-brand-400 to-brand-700 shadow-lg shadow-brand-900/40">
+          <ShieldCheck size={18} className="text-white" />
         </div>
-        <p className="mt-1 text-xs text-slate-400">Regulatory impact assessment console</p>
+        <div>
+          <div className="text-[15px] font-semibold leading-tight text-white">Solstice RIA</div>
+          <div className="text-xs text-slate-400">Regulatory impact + Scribe</div>
+        </div>
       </div>
-      <nav className="space-y-1 px-2 py-3">
+      <nav className="space-y-0.5 px-3">
         {links.map(({ to, label, Icon }) => (
           <NavLink
             key={to}
             to={to}
             end
             className={({ isActive }) =>
-              `flex items-center gap-2 rounded-md px-3 py-2 text-sm ${
-                isActive ? 'bg-white/10 text-white' : 'text-slate-300 hover:bg-white/5'
+              `flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                isActive ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-slate-100'
               }`
             }
           >
@@ -38,27 +42,34 @@ export function Sidebar() {
           </NavLink>
         ))}
       </nav>
-      <div className="px-4 pb-2 pt-3 text-xs uppercase tracking-wide text-slate-400">Recent workflows</div>
-      <div className="flex-1 space-y-1 overflow-y-auto px-2 pb-4">
+      <div className="mx-5 mt-6 border-t border-white/10" />
+      <div className="flex items-center justify-between px-5 pb-2 pt-4">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">Recent workflows</span>
+        <span className="rounded-full bg-white/10 px-1.5 text-[11px] text-slate-300">{workflows.length}</span>
+      </div>
+      <div className="flex-1 space-y-1 overflow-y-auto px-3 pb-4">
         {workflows.length === 0 && <p className="px-2 text-xs text-slate-500">No workflows yet.</p>}
         {workflows.map((item) => (
           <NavLink
             key={item.workflow_id}
             to={`/workflows/${item.workflow_id}`}
-            className={({ isActive }) => `block rounded-md px-3 py-2 ${isActive ? 'bg-white/10' : 'hover:bg-white/5'}`}
+            className={({ isActive }) =>
+              `block rounded-lg px-3 py-2 transition-colors ${isActive ? 'bg-white/10 ring-1 ring-inset ring-white/10' : 'hover:bg-white/5'}`
+            }
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-medium">{item.event_id}</span>
+              <span className="text-sm font-medium text-slate-100">{item.event_id}</span>
               <StatusBadge status={item.status} />
             </div>
-            <div className="mt-1 flex justify-between text-[11px] text-slate-400">
-              <span className="truncate">
-                {item.workflow_id.slice(0, 8)} · {item.current_step ?? '—'}
-              </span>
-              <span>${item.cost_usd.toFixed(3)}</span>
+            <div className="mt-1 truncate text-[11px] text-slate-500">
+              {item.current_step ? stepLabel(item.current_step) : 'Starting'} · <span className="font-mono">{item.workflow_id.slice(0, 8)}</span>
             </div>
           </NavLink>
         ))}
+      </div>
+      <div className="flex items-center gap-2 border-t border-white/10 px-5 py-3 text-xs text-slate-400">
+        <span className={`h-2 w-2 rounded-full ${backendDown ? 'bg-red-500' : 'bg-emerald-500'}`} />
+        {backendDown ? 'Backend unreachable' : 'Backend connected'}
       </div>
     </aside>
   )

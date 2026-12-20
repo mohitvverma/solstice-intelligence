@@ -13,6 +13,14 @@ export default defineConfig({
       '/api': {
         target: backend,
         rewrite: (path) => path.replace(/^\/api/, ''),
+        configure: (proxy) => {
+          proxy.on('error', (_error, _request, response) => {
+            if ('writeHead' in response && !response.headersSent) {
+              response.writeHead(503, { 'content-type': 'application/json' })
+              response.end(JSON.stringify({ detail: 'backend_unreachable' }))
+            }
+          })
+        },
       },
     },
   },

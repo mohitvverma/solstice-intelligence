@@ -6,8 +6,10 @@ from langchain_core.messages import ToolMessage
 from loguru import logger
 
 from app.core.db.client import open_reference_store
+from app.core.db.models import ReferenceKind
 from app.core.ingestion.routes import router as ingestion_router
 from app.core.settings import config_settings
+from app.models import HumanReply
 from app.routes import router as workflows_router
 from app.service import get_workflow, open_workflow_runtime
 
@@ -40,7 +42,7 @@ async def health() -> dict[str, str]:
 async def reference_summary(request: Request) -> dict[str, Any]:
     store = request.app.state.reference_store
     return {
-        "missing_kinds": [kind.value for kind in await store.missing_kinds()],
+        "record_counts": await store.record_counts(),
         "events": [
             {
                 "event_id": event_id,
@@ -54,15 +56,41 @@ async def reference_summary(request: Request) -> dict[str, Any]:
     }
 
 
+@app.get("/ui-config")
+async def ui_config() -> dict[str, Any]:
+    return {
+        "reviewer_max_length": next(
+            item.max_length
+            for item in HumanReply.model_fields["reviewer"].metadata
+            if getattr(item, "max_length", None) is not None
+        ),
+        "reviewer_pattern": next(
+            item.pattern
+            for item in HumanReply.model_fields["reviewer"].metadata
+            if getattr(item, "pattern", None) is not None
+        ),
+        "reviewer_rule": HumanReply.model_fields["reviewer"].description,
+        "reply_max_length": next(
+            item.max_length
+            for item in HumanReply.model_fields["response"].metadata
+            if getattr(item, "max_length", None) is not None
+        ),
+        "namespaces": [kind.value for kind in ReferenceKind],
+        "approval_gate_enabled": config_settings.APPROVAL_GATE_ENABLED,
+        "approval_required_levels": config_settings.APPROVAL_REQUIRED_LEVELS,
+        "max_review_clarifications": config_settings.MAX_REVIEW_CLARIFICATIONS,
+    }
+
+
 @app.get("/workflows")
 async def list_workflows(request: Request) -> list[dict[str, Any]]:
     runtime = request.app.state.workflow_runtime
     workflow_ids: dict[str, None] = {}
-    async for checkpoint in runtime.graph.checkpointer.alist(None):
+    async for checkpoint in runtime.graph.checkpointer.alist(None, filter={"step": -1}):
         workflow_ids.setdefault(checkpoint.config["configurable"]["thread_id"], None)
     summaries = []
     for workflow_id in workflow_ids:
-        view = await get_workflow(runtime, workflow_id)
+        view = await get_workflow(runtime, workflow_id, include_history=False)
         summaries.append(
             {
                 "workflow_id": view["workflow_id"],
