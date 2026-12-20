@@ -320,6 +320,30 @@ def create_graph(checkpointer: BaseCheckpointSaver) -> CompiledStateGraph:
         )
         return {"messages": [response]}
 
+    async def acall_tool(request: Any, execute: Any) -> Any:
+        failed = 0
+
+        async def attempt(call: Any) -> Any:
+            nonlocal failed
+            try:
+                return await execute(call)
+            except transient:
+                failed += 1
+                raise
+
+        try:
+            result = await tool_errors.awrap_tool_call(
+                request, lambda call: tool_retry.awrap_tool_call(call, attempt)
+            )
+        except transient as exc:
+            raise ConnectionError(f"{exc} [attempts={failed}]") from exc
+        if failed and isinstance(result, Command):
+            message = result.update["messages"][0]
+            envelope = json.loads(message.content)
+            envelope["metadata"]["retries"] = failed
+            message.content = json.dumps(envelope)
+        return result
+
     agent = StateGraph(WorkflowState, context_schema=WorkflowDependencies)
     agent.set_node_defaults(
         timeout=TimeoutPolicy(run_timeout=config_settings.NODE_TIMEOUT_SECONDS),
@@ -336,9 +360,7 @@ def create_graph(checkpointer: BaseCheckpointSaver) -> CompiledStateGraph:
         ToolNode(
             ALL_TOOLS,
             handle_tool_errors=False,
-            awrap_tool_call=lambda request, execute: tool_errors.awrap_tool_call(
-                request, lambda call: tool_retry.awrap_tool_call(call, execute)
-            ),
+            awrap_tool_call=acall_tool,
         ),
     )
     agent.add_edge(START, "model")

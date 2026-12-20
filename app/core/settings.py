@@ -55,6 +55,8 @@ class Settings(BaseSettings):
     HYBRID_ALPHA: float = Field(default=0.5, ge=0.0, le=1.0)
     RETRIEVAL_CANDIDATES: int = Field(default=6, ge=1)
     RETRIEVAL_MAX_PASSAGES: int = Field(default=3, ge=1)
+    RETRIEVAL_MIN_PASSAGES: int = Field(default=2, ge=0)
+    SEMANTIC_VALIDATION_ENABLED: bool = True
     INTERNAL_AUTHORITY: str = "Internal"
     INGESTION_DATA_DIR: Path = Path(__file__).resolve().parents[2] / "data"
     INGESTION_ALLOWED_HOSTS: list[str] = Field(default_factory=list)
@@ -81,7 +83,9 @@ class Settings(BaseSettings):
     NODE_TIMEOUT_SECONDS: float = Field(default=600.0, gt=0.0)
 
     LLM_REPLAY_MODE: Literal["off", "record", "replay"] = "off"
-    LLM_REPLAY_DIR: Path = Path(__file__).resolve().parents[2] / "samples" / "llm_replay"
+    LLM_REPLAY_DIR: Path = (
+        Path(__file__).resolve().parents[2] / "samples" / "llm_replay"
+    )
 
     FAULT_INJECTION_NODE: str | None = None
     FAULT_INJECTION_FAILURES: int = Field(default=0, ge=0)

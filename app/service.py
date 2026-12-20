@@ -1,5 +1,6 @@
 import itertools
 import json
+from datetime import datetime, timedelta
 from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator
 
@@ -107,8 +108,14 @@ async def get_workflow(
                     if isinstance(message, AIMessage)
                 ).tool_calls:
                     if call["id"] not in answered:
-                        failed_attempts[call["id"]] = (
-                            failed_attempts.get(call["id"], 0) + 1
+                        failed_attempts[call["id"]] = failed_attempts.get(
+                            call["id"], 0
+                        ) + int(
+                            str(task.error)
+                            .rpartition("[attempts=")[2]
+                            .partition("]")[0]
+                            if "[attempts=" in str(task.error)
+                            else 1
                         )
             if task.error and task.name == "model":
                 key = f"model@{len(checkpoint_messages)}"
@@ -137,9 +144,16 @@ async def get_workflow(
             "node": message.name,
             "kind": "tool",
             "status": "succeeded" if message.status != "error" else "rejected",
-            "started_at": timings.get(message.id, (None, None))[0],
-            "ended_at": timings.get(message.id, (None, None))[1],
-            "retry_count": failed_attempts.get(message.tool_call_id, 0),
+            "started_at": (
+                datetime.fromisoformat(envelope["metadata"]["ended_at"])
+                - timedelta(milliseconds=envelope["metadata"]["execution_time_ms"])
+            ).isoformat()
+            if envelope["metadata"].get("ended_at")
+            else timings.get(message.id, (None, None))[0],
+            "ended_at": envelope["metadata"].get("ended_at")
+            or timings.get(message.id, (None, None))[1],
+            "retry_count": failed_attempts.get(message.tool_call_id, 0)
+            + envelope["metadata"].get("retries", 0),
             "tool_calls": [],
             "references": [
                 item["evidence_id"]

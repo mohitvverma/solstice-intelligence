@@ -35,7 +35,14 @@ class RecordedBedrockClient:
                 key: self._stable(item)
                 for key, item in value.items()
                 if key
-                not in ("thread_id", "execution_time_ms", "decided_at", "reviewer")
+                not in (
+                    "thread_id",
+                    "execution_time_ms",
+                    "ended_at",
+                    "retries",
+                    "decided_at",
+                    "reviewer",
+                )
             }
         if isinstance(value, list):
             return [self._stable(item) for item in value]

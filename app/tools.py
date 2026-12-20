@@ -15,7 +15,7 @@ from app.core.models import Guideline, RegulatoryEvent
 from app.core.settings import config_settings
 from app.core.token_handler import UsageTotals
 from app.core.vector_db.doc_search import get_related_docs_with_score
-from app.helper import generate_checked
+from app.helper import generate_checked, tool_error_content
 from app.models import (
     BriefingAnswer,
     BriefingReview,
@@ -184,7 +184,11 @@ async def validate_event(
 
     usage = UsageTotals()
     advisories: list[dict[str, Any]] = []
-    if event is not None and not any(flag["severity"] == "error" for flag in flags):
+    if (
+        config_settings.SEMANTIC_VALIDATION_ENABLED
+        and event is not None
+        and not any(flag["severity"] == "error" for flag in flags)
+    ):
         try:
             review, usage = await generate_checked(
                 "REVIEW_MODEL_NAME",
@@ -206,21 +210,12 @@ async def validate_event(
             )
         except ValueError as exc:
             raise ToolException(
-                json.dumps(
-                    {
-                        "success": False,
-                        "message": f"The semantic review of the event could not be completed: {exc}",
-                        "data": None,
-                        "metadata": {
-                            "tool": "validate_event",
-                            "thread_id": runtime.execution_info.thread_id,
-                            "execution_time_ms": int(
-                                (time.monotonic() - started) * 1000
-                            ),
-                            "workflow_finished": False,
-                            "usage": None,
-                        },
-                    }
+                tool_error_content(
+                    "validate_event",
+                    runtime.execution_info.thread_id,
+                    started,
+                    f"The semantic review of the event could not be completed: {exc}",
+                    None,
                 )
             ) from exc
         advisories = [
@@ -283,6 +278,7 @@ async def validate_event(
                                 "execution_time_ms": int(
                                     (time.monotonic() - started) * 1000
                                 ),
+                                "ended_at": datetime.now(UTC).isoformat(),
                                 "workflow_finished": status == "failed",
                                 "usage": usage.model_dump(),
                             },
@@ -325,18 +321,12 @@ async def resolve_product(
     registrations = await store.registrations()
     if reviewer_product_id is not None and reviewer_product_id not in products:
         raise ToolException(
-            json.dumps(
-                {
-                    "success": False,
-                    "message": f"{reviewer_product_id} is not a catalogue product",
-                    "data": None,
-                    "metadata": {
-                        "tool": "resolve_product",
-                        "thread_id": runtime.execution_info.thread_id,
-                        "execution_time_ms": int((time.monotonic() - started) * 1000),
-                        "usage": None,
-                    },
-                }
+            tool_error_content(
+                "resolve_product",
+                runtime.execution_info.thread_id,
+                started,
+                f"{reviewer_product_id} is not a catalogue product",
+                None,
             )
         )
     hits = await get_related_docs_with_score(
@@ -465,7 +455,9 @@ async def resolve_product(
                                 product_id
                                 for product_id in candidate_ids
                                 if products[product_id].brand_name.casefold()
-                                in {name.casefold() for name in event.products_mentioned}
+                                in {
+                                    name.casefold() for name in event.products_mentioned
+                                }
                                 and (
                                     not event.active_ingredients
                                     or products[product_id].active_ingredient.casefold()
@@ -538,18 +530,12 @@ async def resolve_product(
         )
     except ValueError as exc:
         raise ToolException(
-            json.dumps(
-                {
-                    "success": False,
-                    "message": f"The product resolution could not be completed: {exc}",
-                    "data": None,
-                    "metadata": {
-                        "tool": "resolve_product",
-                        "thread_id": runtime.execution_info.thread_id,
-                        "execution_time_ms": int((time.monotonic() - started) * 1000),
-                        "usage": None,
-                    },
-                }
+            tool_error_content(
+                "resolve_product",
+                runtime.execution_info.thread_id,
+                started,
+                f"The product resolution could not be completed: {exc}",
+                None,
             )
         ) from exc
 
@@ -645,6 +631,7 @@ async def resolve_product(
                                 "execution_time_ms": int(
                                     (time.monotonic() - started) * 1000
                                 ),
+                                "ended_at": datetime.now(UTC).isoformat(),
                                 "workflow_finished": False,
                                 "usage": usage.model_dump(),
                             },
@@ -679,18 +666,12 @@ async def retrieve_evidence(
     store = runtime.context.store
     if not 1 <= len(queries) <= 3 or not all(query.strip() for query in queries):
         raise ToolException(
-            json.dumps(
-                {
-                    "success": False,
-                    "message": "give one to three non-empty search queries",
-                    "data": None,
-                    "metadata": {
-                        "tool": "retrieve_evidence",
-                        "thread_id": runtime.execution_info.thread_id,
-                        "execution_time_ms": int((time.monotonic() - started) * 1000),
-                        "usage": None,
-                    },
-                }
+            tool_error_content(
+                "retrieve_evidence",
+                runtime.execution_info.thread_id,
+                started,
+                "give one to three non-empty search queries",
+                None,
             )
         )
     event = RegulatoryEvent.model_validate(await store.get_raw_event(event_id))
@@ -832,20 +813,12 @@ async def retrieve_evidence(
             )
         except ValueError as exc:
             raise ToolException(
-                json.dumps(
-                    {
-                        "success": False,
-                        "message": f"The evidence selection could not be completed: {exc}",
-                        "data": None,
-                        "metadata": {
-                            "tool": "retrieve_evidence",
-                            "thread_id": runtime.execution_info.thread_id,
-                            "execution_time_ms": int(
-                                (time.monotonic() - started) * 1000
-                            ),
-                            "usage": None,
-                        },
-                    }
+                tool_error_content(
+                    "retrieve_evidence",
+                    runtime.execution_info.thread_id,
+                    started,
+                    f"The evidence selection could not be completed: {exc}",
+                    None,
                 )
             ) from exc
 
@@ -892,6 +865,9 @@ async def retrieve_evidence(
             if guideline_id not in chosen
         ],
         "items": items,
+        "guideline_passages": sum(evidence_id in guidelines for evidence_id in chosen),
+        "below_minimum": sum(evidence_id in guidelines for evidence_id in chosen)
+        < config_settings.RETRIEVAL_MIN_PASSAGES,
     }
     logger.info(
         f"[{runtime.execution_info.thread_id}] retrieve_evidence | queries={queries} "
@@ -905,7 +881,12 @@ async def retrieve_evidence(
                     content=json.dumps(
                         {
                             "success": True,
-                            "message": "Evidence recorded. Cite only these evidence IDs from now on. Call assess_impact once the product resolution is settled.",
+                            "message": "Evidence recorded. Cite only these evidence IDs from now on. Call assess_impact once the product resolution is settled."
+                            + (
+                                f" Only {retrieval['guideline_passages']} guideline passage(s) were relevant, fewer than the {config_settings.RETRIEVAL_MIN_PASSAGES} expected."
+                                if retrieval["below_minimum"]
+                                else ""
+                            ),
                             "data": [
                                 {
                                     "evidence_id": item["evidence_id"],
@@ -920,6 +901,7 @@ async def retrieve_evidence(
                                 "execution_time_ms": int(
                                     (time.monotonic() - started) * 1000
                                 ),
+                                "ended_at": datetime.now(UTC).isoformat(),
                                 "workflow_finished": False,
                                 "usage": usage.model_dump(),
                             },
@@ -984,19 +966,13 @@ async def assess_impact(
         product_id is not None
     ):
         raise ToolException(
-            json.dumps(
-                {
-                    "success": False,
-                    "message": "evidence_ids must be recorded evidence IDs and product_id must be set "
-                    "exactly when product_status is matched",
-                    "data": None,
-                    "metadata": {
-                        "tool": "assess_impact",
-                        "thread_id": runtime.execution_info.thread_id,
-                        "execution_time_ms": int((time.monotonic() - started) * 1000),
-                        "usage": None,
-                    },
-                }
+            tool_error_content(
+                "assess_impact",
+                runtime.execution_info.thread_id,
+                started,
+                "evidence_ids must be recorded evidence IDs and product_id must be set "
+                "exactly when product_status is matched",
+                None,
             )
         )
     taxonomy = (await store.taxonomy()).sections
@@ -1131,18 +1107,12 @@ async def assess_impact(
         )
     except ValueError as exc:
         raise ToolException(
-            json.dumps(
-                {
-                    "success": False,
-                    "message": f"The impact assessment could not be completed: {exc}",
-                    "data": None,
-                    "metadata": {
-                        "tool": "assess_impact",
-                        "thread_id": runtime.execution_info.thread_id,
-                        "execution_time_ms": int((time.monotonic() - started) * 1000),
-                        "usage": None,
-                    },
-                }
+            tool_error_content(
+                "assess_impact",
+                runtime.execution_info.thread_id,
+                started,
+                f"The impact assessment could not be completed: {exc}",
+                None,
             )
         ) from exc
 
@@ -1226,6 +1196,7 @@ async def assess_impact(
                                 "execution_time_ms": int(
                                     (time.monotonic() - started) * 1000
                                 ),
+                                "ended_at": datetime.now(UTC).isoformat(),
                                 "workflow_finished": withheld,
                                 "usage": usage.model_dump(),
                             },
@@ -1298,18 +1269,12 @@ async def request_human_review(
     ]
     if issues:
         raise ToolException(
-            json.dumps(
-                {
-                    "success": False,
-                    "message": "; ".join(issues),
-                    "data": None,
-                    "metadata": {
-                        "tool": "request_human_review",
-                        "thread_id": runtime.execution_info.thread_id,
-                        "execution_time_ms": int((time.monotonic() - started) * 1000),
-                        "usage": None,
-                    },
-                }
+            tool_error_content(
+                "request_human_review",
+                runtime.execution_info.thread_id,
+                started,
+                "; ".join(issues),
+                None,
             )
         )
 
@@ -1355,18 +1320,12 @@ async def request_human_review(
         )
     except ValueError as exc:
         raise ToolException(
-            json.dumps(
-                {
-                    "success": False,
-                    "message": f"The reviewer's reply could not be classified: {exc}. Ask the reviewer again.",
-                    "data": None,
-                    "metadata": {
-                        "tool": "request_human_review",
-                        "thread_id": runtime.execution_info.thread_id,
-                        "execution_time_ms": int((time.monotonic() - started) * 1000),
-                        "usage": None,
-                    },
-                }
+            tool_error_content(
+                "request_human_review",
+                runtime.execution_info.thread_id,
+                started,
+                f"The reviewer's reply could not be classified: {exc}. Ask the reviewer again.",
+                None,
             )
         ) from exc
     resolved = verdict.intent == "deny" or (
@@ -1413,6 +1372,7 @@ async def request_human_review(
                                 "execution_time_ms": int(
                                     (time.monotonic() - started) * 1000
                                 ),
+                                "ended_at": datetime.now(UTC).isoformat(),
                                 "workflow_finished": decision == "deny",
                                 "usage": usage.model_dump(),
                             },
@@ -1470,18 +1430,12 @@ async def write_briefing(
     taxonomy = {section.section for section in (await store.taxonomy()).sections}
     if set(evidence_ids) - set(texts) or set(ctd_sections) - taxonomy:
         raise ToolException(
-            json.dumps(
-                {
-                    "success": False,
-                    "message": "evidence_ids must be recorded evidence IDs and ctd_sections must be taxonomy codes",
-                    "data": None,
-                    "metadata": {
-                        "tool": "write_briefing",
-                        "thread_id": runtime.execution_info.thread_id,
-                        "execution_time_ms": int((time.monotonic() - started) * 1000),
-                        "usage": None,
-                    },
-                }
+            tool_error_content(
+                "write_briefing",
+                runtime.execution_info.thread_id,
+                started,
+                "evidence_ids must be recorded evidence IDs and ctd_sections must be taxonomy codes",
+                None,
             )
         )
     evidence = {evidence_id: texts[evidence_id] for evidence_id in evidence_ids}
@@ -1619,18 +1573,12 @@ async def write_briefing(
                 break
     except ValueError as exc:
         raise ToolException(
-            json.dumps(
-                {
-                    "success": False,
-                    "message": f"The briefing could not be written: {exc}",
-                    "data": None,
-                    "metadata": {
-                        "tool": "write_briefing",
-                        "thread_id": runtime.execution_info.thread_id,
-                        "execution_time_ms": int((time.monotonic() - started) * 1000),
-                        "usage": usage.model_dump(),
-                    },
-                }
+            tool_error_content(
+                "write_briefing",
+                runtime.execution_info.thread_id,
+                started,
+                f"The briefing could not be written: {exc}",
+                usage.model_dump(),
             )
         ) from exc
 
@@ -1723,6 +1671,7 @@ async def write_briefing(
                                 "execution_time_ms": int(
                                     (time.monotonic() - started) * 1000
                                 ),
+                                "ended_at": datetime.now(UTC).isoformat(),
                                 "workflow_finished": True,
                                 "usage": usage.model_dump(),
                             },

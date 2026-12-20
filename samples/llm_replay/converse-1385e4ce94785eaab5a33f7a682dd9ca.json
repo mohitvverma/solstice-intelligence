@@ -1,0 +1,1 @@
+{"output": {"message": {"role": "assistant", "content": [{"text": "{\"findings\":[]}"}]}}, "stopReason": "end_turn", "usage": {"inputTokens": 352, "outputTokens": 9, "totalTokens": 1378, "cacheReadInputTokens": 1017, "cacheWriteInputTokens": 0}, "metrics": {"latencyMs": 738}}

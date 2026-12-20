@@ -1,726 +1,738 @@
 {
-    "workflow_id": "51b5868b-dd08-4bc0-bd97-f148e4c476ca",
-    "event_id": "SYN-1002",
-    "status": "completed",
-    "current_step": "write_briefing",
-    "pending_review": null,
-    "errors": [],
-    "recovered_errors": [
-        {
-            "node": "tools",
-            "error": "ConnectionError(\"Injected failure in 'assess_impact'; 0 injected failure(s) remaining\")",
-            "at": "2026-12-20T05:19:16.205653+00:00"
-        }
-    ],
-    "checkpoint_id": "1f1fc352-c762-6568-8010-efdb8024e24f",
-    "usage": {
-        "input_tokens": 62818,
-        "output_tokens": 4977,
-        "cache_read_tokens": 38278,
-        "cache_write_tokens": 888,
-        "cost_usd": 0.18145380000000003,
-        "llm_calls": 13
-    },
-    "trace": [
-        {
-            "node": "model",
-            "kind": "llm",
-            "status": "succeeded",
-            "started_at": "2026-12-20T05:18:55.039069+00:00",
-            "ended_at": "2026-12-20T05:18:57.370103+00:00",
-            "retry_count": 0,
-            "tool_calls": [
-                "validate_event"
-            ],
-            "references": [
-                "validate_event"
-            ],
-            "latency_ms": [
-                897
-            ],
-            "usage": {
-                "input_tokens": 4957,
-                "output_tokens": 66,
-                "cache_read_tokens": 4852,
-                "cache_write_tokens": 0,
-                "cost_usd": 0.0110592,
-                "llm_calls": 1
-            },
-            "message": null
-        },
-        {
-            "node": "validate_event",
-            "kind": "tool",
-            "status": "succeeded",
-            "started_at": "2026-12-20T05:18:57.371859+00:00",
-            "ended_at": "2026-12-20T05:18:59.075253+00:00",
-            "retry_count": 0,
-            "tool_calls": [],
-            "references": [],
-            "latency_ms": 1699,
-            "usage": {
-                "input_tokens": 1369,
-                "output_tokens": 9,
-                "cache_read_tokens": 1017,
-                "cache_write_tokens": 0,
-                "cost_usd": 0.0029297,
-                "llm_calls": 1
-            },
-            "message": "The event passed the deterministic checks. When you call assess_impact, pass validation_status passed and no advisory codes."
-        },
-        {
-            "node": "model",
-            "kind": "llm",
-            "status": "succeeded",
-            "started_at": "2026-12-20T05:18:59.075253+00:00",
-            "ended_at": "2026-12-20T05:19:02.697378+00:00",
-            "retry_count": 0,
-            "tool_calls": [
-                "resolve_product",
-                "retrieve_evidence"
-            ],
-            "references": [
-                "resolve_product",
-                "retrieve_evidence"
-            ],
-            "latency_ms": [
-                1842
-            ],
-            "usage": {
-                "input_tokens": 5642,
-                "output_tokens": 229,
-                "cache_read_tokens": 4852,
-                "cache_write_tokens": 0,
-                "cost_usd": 0.014059199999999999,
-                "llm_calls": 1
-            },
-            "message": null
-        },
-        {
-            "node": "resolve_product",
-            "kind": "tool",
-            "status": "succeeded",
-            "started_at": "2026-12-20T05:19:02.699192+00:00",
-            "ended_at": "2026-12-20T05:19:12.928548+00:00",
-            "retry_count": 0,
-            "tool_calls": [],
-            "references": [
-                "PRD-002",
-                "REG-EU-2044"
-            ],
-            "latency_ms": 8702,
-            "usage": {
-                "input_tokens": 3209,
-                "output_tokens": 532,
-                "cache_read_tokens": 2190,
-                "cache_write_tokens": 0,
-                "cost_usd": 0.011957,
-                "llm_calls": 1
-            },
-            "message": "Product resolution recorded. Call assess_impact once the evidence is recorded as well."
-        },
-        {
-            "node": "retrieve_evidence",
-            "kind": "tool",
-            "status": "succeeded",
-            "started_at": "2026-12-20T05:19:02.699192+00:00",
-            "ended_at": "2026-12-20T05:19:12.928548+00:00",
-            "retry_count": 0,
-            "tool_calls": [],
-            "references": [
-                "SRC:EMA-QA-2026-221",
-                "GL-002",
-                "GL-003",
-                "GL-011",
-                "EVT:SYN-1002"
-            ],
-            "latency_ms": 10225,
-            "usage": {
-                "input_tokens": 2337,
-                "output_tokens": 334,
-                "cache_read_tokens": 819,
-                "cache_write_tokens": 0,
-                "cost_usd": 0.0080959,
-                "llm_calls": 1
-            },
-            "message": "Evidence recorded. Cite only these evidence IDs from now on. Call assess_impact once the product resolution is settled."
-        },
-        {
-            "node": "model",
-            "kind": "llm",
-            "status": "succeeded",
-            "started_at": "2026-12-20T05:19:12.928548+00:00",
-            "ended_at": "2026-12-20T05:19:16.204347+00:00",
-            "retry_count": 0,
-            "tool_calls": [
-                "assess_impact"
-            ],
-            "references": [
-                "assess_impact"
-            ],
-            "latency_ms": [
-                1774
-            ],
-            "usage": {
-                "input_tokens": 6963,
-                "output_tokens": 300,
-                "cache_read_tokens": 4852,
-                "cache_write_tokens": 0,
-                "cost_usd": 0.017411199999999998,
-                "llm_calls": 1
-            },
-            "message": null
-        },
-        {
-            "node": "assess_impact",
-            "kind": "tool",
-            "status": "succeeded",
-            "started_at": "2026-12-20T05:19:16.205653+00:00",
-            "ended_at": "2026-12-20T05:20:19.326512+00:00",
-            "retry_count": 1,
-            "tool_calls": [],
-            "references": [
-                "EVT:SYN-1002",
-                "SRC:EMA-QA-2026-221",
-                "GL-002",
-                "GL-003",
-                "GL-011"
-            ],
-            "latency_ms": 11093,
-            "usage": {
-                "input_tokens": 3858,
-                "output_tokens": 899,
-                "cache_read_tokens": 2309,
-                "cache_write_tokens": 0,
-                "cost_usd": 0.0169369,
-                "llm_calls": 1
-            },
-            "message": "Impact assessment recorded. It needs human approval: call request_human_review before write_briefing."
-        },
-        {
-            "node": "model",
-            "kind": "llm",
-            "status": "succeeded",
-            "started_at": "2026-12-20T05:20:19.326512+00:00",
-            "ended_at": "2026-12-20T05:20:25.493163+00:00",
-            "retry_count": 0,
-            "tool_calls": [
-                "request_human_review"
-            ],
-            "references": [
-                "request_human_review"
-            ],
-            "latency_ms": [
-                4419
-            ],
-            "usage": {
-                "input_tokens": 8442,
-                "output_tokens": 644,
-                "cache_read_tokens": 4852,
-                "cache_write_tokens": 0,
-                "cost_usd": 0.0238092,
-                "llm_calls": 1
-            },
-            "message": null
-        },
-        {
-            "node": "request_human_review",
-            "kind": "tool",
-            "status": "succeeded",
-            "started_at": "2026-12-20T05:20:25.494510+00:00",
-            "ended_at": "2026-12-20T05:20:52.363265+00:00",
-            "retry_count": 0,
-            "tool_calls": [],
-            "references": [],
-            "latency_ms": 2597,
-            "usage": {
-                "input_tokens": 1484,
-                "output_tokens": 54,
-                "cache_read_tokens": 0,
-                "cache_write_tokens": 888,
-                "cost_usd": 0.005728,
-                "llm_calls": 1
-            },
-            "message": "The reviewer approved the impact assessment. Call write_briefing."
-        },
-        {
-            "node": "model",
-            "kind": "llm",
-            "status": "succeeded",
-            "started_at": "2026-12-20T05:20:52.363265+00:00",
-            "ended_at": "2026-12-20T05:20:56.790784+00:00",
-            "retry_count": 0,
-            "tool_calls": [
-                "write_briefing"
-            ],
-            "references": [
-                "write_briefing"
-            ],
-            "latency_ms": [
-                2349
-            ],
-            "usage": {
-                "input_tokens": 9435,
-                "output_tokens": 421,
-                "cache_read_tokens": 4852,
-                "cache_write_tokens": 0,
-                "cost_usd": 0.023565199999999998,
-                "llm_calls": 1
-            },
-            "message": null
-        },
-        {
-            "node": "write_briefing",
-            "kind": "tool",
-            "status": "succeeded",
-            "started_at": "2026-12-20T05:20:56.792237+00:00",
-            "ended_at": "2026-12-20T05:21:09.726974+00:00",
-            "retry_count": 0,
-            "tool_calls": [],
-            "references": [
-                "EVT:SYN-1002",
-                "GL-002",
-                "GL-003"
-            ],
-            "latency_ms": 12931,
-            "usage": {
-                "input_tokens": 5018,
-                "output_tokens": 1303,
-                "cache_read_tokens": 2831,
-                "cache_write_tokens": 0,
-                "cost_usd": 0.0233491,
-                "llm_calls": 2
-            },
-            "message": "The briefing passed quality review. The workflow is finished."
-        },
-        {
-            "node": "model",
-            "kind": "llm",
-            "status": "succeeded",
-            "started_at": "2026-12-20T05:21:09.726974+00:00",
-            "ended_at": "2026-12-20T05:21:13.460230+00:00",
-            "retry_count": 0,
-            "tool_calls": [],
-            "references": [],
-            "latency_ms": [
-                1733
-            ],
-            "usage": {
-                "input_tokens": 10104,
-                "output_tokens": 186,
-                "cache_read_tokens": 4852,
-                "cache_write_tokens": 0,
-                "cost_usd": 0.0225532,
-                "llm_calls": 1
-            },
-            "message": null
-        }
-    ],
-    "state": {
-        "run_mode": "full",
-        "validation": {
-            "status": "passed",
-            "flags": [],
-            "advisories": [],
-            "review_required": false,
-            "event": {
-                "event_id": "SYN-1002",
-                "source": "EMA",
-                "title": "Updated quality requirements for NovaRelief 20 mg tablets",
-                "publication_date": "2026-09-18",
-                "effective_date": "2027-03-01",
-                "document_type": "guideline_update",
-                "status": "final",
-                "url": "https://example.invalid/ema/novarelief-quality",
-                "summary": "Product-specific quality update concerning control strategy and stability commitments for NovaRelief 20 mg tablets.",
-                "full_text": "The marketing authorisation holder for NovaRelief 20 mg tablets should review the control strategy for the active substance and finished product. The update clarifies stability protocol expectations and may require updates to CTD quality sections 3.2.S and 3.2.P.",
-                "products_mentioned": [
-                    "NovaRelief"
-                ],
-                "active_ingredients": [
-                    "novarelide"
-                ],
-                "strength": "20 mg",
-                "dosage_form": "tablet",
-                "therapeutic_area": "pain_management",
-                "regulatory_domains": [
-                    "quality",
-                    "CMC"
-                ],
-                "extraction_confidence": 0.94,
-                "source_reference": "EMA-QA-2026-221"
-            }
-        },
-        "product_resolution": {
-            "status": "matched",
-            "selected_product_id": "PRD-002",
-            "confidence": 0.95,
-            "confirmed_by_reviewer": false,
-            "rationale": "The event states brand NovaRelief, active ingredient novarelide, 20 mg strength, tablet form and pain_management area. Only PRD-002 fits every stated attribute; PRD-001 shares brand and ingredient but conflicts on strength (10 mg). Registrations of PRD-002 were scoped by issuing authority EMA.",
-            "candidates": [
-                {
-                    "product_id": "PRD-002",
-                    "brand_name": "NovaRelief",
-                    "strength": "20 mg",
-                    "disposition": "selected",
-                    "matched_attributes": [
-                        "brand_name",
-                        "active_ingredient",
-                        "strength",
-                        "dosage_form",
-                        "therapeutic_area"
-                    ],
-                    "mismatched_attributes": [],
-                    "unstated_attributes": [],
-                    "rationale": "Every attribute the event states (brand, ingredient, 20 mg, tablet, pain management) matches this product."
-                },
-                {
-                    "product_id": "PRD-001",
-                    "brand_name": "NovaRelief",
-                    "strength": "10 mg",
-                    "disposition": "rejected",
-                    "matched_attributes": [
-                        "brand_name",
-                        "active_ingredient",
-                        "dosage_form",
-                        "therapeutic_area"
-                    ],
-                    "mismatched_attributes": [
-                        "strength"
-                    ],
-                    "unstated_attributes": [],
-                    "rationale": "The event states 20 mg but this product is 10 mg, so it conflicts on strength despite sharing brand and ingredient."
-                }
-            ],
-            "registrations": [
-                {
-                    "registration_id": "REG-AU-1001",
-                    "product_id": "PRD-002",
-                    "market": "AU",
-                    "authority": "TGA",
-                    "registration_status": "active",
-                    "in_event_scope": false,
-                    "scope_reason": "Registration is active but its authority is TGA, not the event's issuing authority EMA."
-                },
-                {
-                    "registration_id": "REG-EU-2044",
-                    "product_id": "PRD-002",
-                    "market": "EU",
-                    "authority": "EMA",
-                    "registration_status": "active",
-                    "in_event_scope": true,
-                    "scope_reason": "Registration is active and its authority is EMA, the event's issuing authority."
-                }
-            ]
-        },
-        "guideline_retrieval": {
-            "queries": [
-                "control strategy for active substance and finished product quality CMC update",
-                "stability protocol expectations and stability commitments for finished product",
-                "CTD 3.2.S and 3.2.P quality section updates for tablets"
-            ],
-            "eligible_ids": [
-                "GL-002",
-                "GL-003",
-                "GL-009",
-                "GL-011",
-                "GL-012",
-                "GL-013",
-                "GL-015"
-            ],
-            "candidate_ids": [
-                "GL-002",
-                "GL-011",
-                "GL-003",
-                "GL-009",
-                "GL-012",
-                "GL-013",
-                "GL-015",
-                "SRC:EMA-QA-2026-221"
-            ],
-            "excluded": [
-                {
-                    "evidence_id": "GL-004",
-                    "reason": "authority FDA differs from the event source EMA"
-                },
-                {
-                    "evidence_id": "GL-005",
-                    "reason": "authority FDA differs from the event source EMA"
-                },
-                {
-                    "evidence_id": "GL-007",
-                    "reason": "authority FDA differs from the event source EMA"
-                },
-                {
-                    "evidence_id": "GL-009",
-                    "reason": "eligible and retrieved but not chosen as relevant"
-                },
-                {
-                    "evidence_id": "GL-012",
-                    "reason": "eligible and retrieved but not chosen as relevant"
-                },
-                {
-                    "evidence_id": "GL-013",
-                    "reason": "eligible and retrieved but not chosen as relevant"
-                },
-                {
-                    "evidence_id": "GL-015",
-                    "reason": "eligible and retrieved but not chosen as relevant"
-                }
-            ],
-            "items": [
-                {
-                    "evidence_id": "SRC:EMA-QA-2026-221",
-                    "source_type": "source_document",
-                    "title": "Source document EMA-QA-2026-221",
-                    "authority": "EMA",
-                    "status": "final",
-                    "source_reference": "EMA-QA-2026-221",
-                    "excerpt": "NovaRelief 20 mg tablets: review active substance and finished product control strategy. Clarifies stability protocol expectations. Potential CTD sections 3.2.S and 3.2.P.",
-                    "relevance": "The original EMA source document states the control strategy review, stability protocol clarification and potential CTD 3.2.S and 3.2.P impact for NovaRelief 20 mg tablets.",
-                    "retrieval_score": null
-                },
-                {
-                    "evidence_id": "GL-002",
-                    "source_type": "guideline",
-                    "title": "Active substance control strategy",
-                    "authority": "EMA",
-                    "status": "final",
-                    "source_reference": null,
-                    "excerpt": "Changes to active substance controls should be assessed for their effect on specifications, analytical procedures, process controls and stability commitments. Potential CTD area: 3.2.S.",
-                    "relevance": "Describes assessing active substance control changes for effects on specifications, controls and stability commitments, pointing to CTD 3.2.S, which the event's active substance control strategy review involves.",
-                    "retrieval_score": 1.0
-                },
-                {
-                    "evidence_id": "GL-003",
-                    "source_type": "guideline",
-                    "title": "Finished product specifications",
-                    "authority": "EMA",
-                    "status": "final",
-                    "source_reference": null,
-                    "excerpt": "Changes to finished product specifications, manufacturing controls or stability protocols should be assessed for CTD area 3.2.P and related summaries.",
-                    "relevance": "Covers assessing finished product specification, manufacturing control and stability protocol changes for CTD 3.2.P, matching the event's finished product control strategy and stability protocol clarification.",
-                    "retrieval_score": 1.0
-                },
-                {
-                    "evidence_id": "GL-011",
-                    "source_type": "guideline",
-                    "title": "CTD quality module mapping",
-                    "authority": "Internal",
-                    "status": "final",
-                    "source_reference": null,
-                    "excerpt": "Active substance changes generally map to 3.2.S; finished product changes generally map to 3.2.P. Mapping requires evidence and must include rationale and confidence.",
-                    "relevance": "Maps active substance changes to 3.2.S and finished product changes to 3.2.P and requires rationale and confidence, directly supporting the CTD section mapping this event requires.",
-                    "retrieval_score": 1.0
-                },
-                {
-                    "evidence_id": "EVT:SYN-1002",
-                    "source_type": "event_record",
-                    "title": "Event record SYN-1002",
-                    "authority": "EMA",
-                    "status": "final",
-                    "source_reference": null,
-                    "excerpt": "Title: Updated quality requirements for NovaRelief 20 mg tablets\nIssued by: EMA | Reference: EMA-QA-2026-221 | Document type: guideline_update\nStatus: final | Publication date: 2026-09-18 | Effective date: 2027-03-01\nProducts mentioned: NovaRelief | Active ingredients: novarelide | Strength: 20 mg | Dosage form: tablet\nRegulatory domains: quality, CMC\nSummary: Product-specific quality update concerning control strategy and stability commitments for NovaRelief 20 mg tablets.\nText: The marketing authorisation holder for NovaRelief 20 mg tablets should review the control strategy for the active substance and finished product. The update clarifies stability protocol expectations and may require updates to CTD quality sections 3.2.S and 3.2.P.",
-                    "relevance": "The validated event record under assessment",
-                    "retrieval_score": null
-                }
-            ]
-        },
-        "impact_assessment": {
-            "impact_level": "medium",
-            "impact_type": "potential",
-            "domains": [
-                "quality",
-                "CMC"
-            ],
-            "affected_product_ids": [
-                "PRD-002"
-            ],
-            "affected_registration_ids": [
-                "REG-EU-2044"
-            ],
-            "ctd_sections": [
-                {
-                    "section": "3.2.S",
-                    "rationale": "The event asks the MAH to review the active substance control strategy; GL-002 ties active substance control changes to specifications, analytical procedures, process controls and stability commitments in 3.2.S.",
-                    "confidence": 0.8,
-                    "evidence_ids": [
-                        "EVT:SYN-1002",
-                        "SRC:EMA-QA-2026-221",
-                        "GL-002",
-                        "GL-011"
-                    ]
-                },
-                {
-                    "section": "3.2.P",
-                    "rationale": "The event asks for review of the finished product control strategy and clarifies stability protocol expectations; GL-003 maps finished product specification, manufacturing control and stability protocol changes to 3.2.P.",
-                    "confidence": 0.8,
-                    "evidence_ids": [
-                        "EVT:SYN-1002",
-                        "SRC:EMA-QA-2026-221",
-                        "GL-003",
-                        "GL-011"
-                    ]
-                }
-            ],
-            "rationale": "The event is final and product-specific, and the product is matched to PRD-002 with registration REG-EU-2044 in scope, so dossier updates are plausible. The wording is advisory (\"should review\", \"may require updates\"), not a stated mandatory requirement, so the impact is potential rather than confirmed. A product-specific change that is likely to need quality dossier updates and has an effective date of 2027-03-01 supports a medium level.",
-            "confidence": 0.8,
-            "recommended_actions": [
-                "Review the active substance and finished product control strategy for NovaRelief 20 mg tablets (REG-EU-2044) against the updated EMA quality expectations before the effective date of 2027-03-01.",
-                "Compare the current stability protocol and stability commitments with the clarified expectations and identify any gaps.",
-                "Assess whether the specifications, analytical procedures and process controls in CTD sections 3.2.S and 3.2.P need updating, and prepare dossier updates for REG-EU-2044 if gaps are found."
-            ],
-            "unresolved": [
-                "The source says updates \"may\" be required, so whether the dossier needs actual changes depends on the outcome of the company's control strategy and stability protocol review.",
-                "The evidence does not say which specific control strategy elements or stability protocol parameters change, so the extent of the 3.2.S and 3.2.P updates cannot yet be determined.",
-                "Related event SYN-1010 (NovaRelief tablet quality variation) concerns the same product name across multiple strengths with no strength specified; it may bear on this event and should be reviewed alongside it."
-            ],
-            "related_events": [
-                "SYN-1010"
-            ],
-            "evidence_ids": [
-                "EVT:SYN-1002",
-                "SRC:EMA-QA-2026-221",
-                "GL-002",
-                "GL-003",
-                "GL-011"
-            ],
-            "approval_required": true
-        },
-        "scribe_draft": {
-            "status": "drafted",
-            "banner": null,
-            "summary": "EMA's final update EMA-QA-2026-221 on NovaRelief 20 mg tablets clarifies stability protocol expectations and may require updates to CTD quality sections 3.2.S and 3.2.P.",
-            "summary_evidence_ids": [
-                "EVT:SYN-1002"
-            ],
-            "summary_citation": {
-                "evidence_id": "EVT:SYN-1002",
-                "quote": "may require updates to CTD quality sections 3.2.S and 3.2.P.",
-                "start": 688,
-                "end": 748
-            },
-            "statements": [
-                {
-                    "text": "EMA issued the guideline update EMA-QA-2026-221, titled 'Updated quality requirements for NovaRelief 20 mg tablets', with final status.",
-                    "evidence_ids": [
-                        "EVT:SYN-1002"
-                    ],
-                    "citation": {
-                        "evidence_id": "EVT:SYN-1002",
-                        "quote": "Issued by: EMA | Reference: EMA-QA-2026-221 | Document type: guideline_update",
-                        "start": 65,
-                        "end": 142
-                    }
-                },
-                {
-                    "text": "The update was published on 2026-09-18 and takes effect on 2027-03-01.",
-                    "evidence_ids": [
-                        "EVT:SYN-1002"
-                    ],
-                    "citation": {
-                        "evidence_id": "EVT:SYN-1002",
-                        "quote": "Status: final | Publication date: 2026-09-18 | Effective date: 2027-03-01",
-                        "start": 143,
-                        "end": 216
-                    }
-                },
-                {
-                    "text": "The update concerns control strategy and stability commitments for NovaRelief 20 mg tablets.",
-                    "evidence_ids": [
-                        "EVT:SYN-1002"
-                    ],
-                    "citation": {
-                        "evidence_id": "EVT:SYN-1002",
-                        "quote": "Product-specific quality update concerning control strategy and stability commitments for NovaRelief 20 mg tablets.",
-                        "start": 363,
-                        "end": 478
-                    }
-                },
-                {
-                    "text": "The update clarifies stability protocol expectations.",
-                    "evidence_ids": [
-                        "EVT:SYN-1002"
-                    ],
-                    "citation": {
-                        "evidence_id": "EVT:SYN-1002",
-                        "quote": "The update clarifies stability protocol expectations",
-                        "start": 631,
-                        "end": 683
-                    }
-                },
-                {
-                    "text": "GL-002 says changes to active substance controls should be assessed for their effect on specifications, analytical procedures, process controls and stability commitments, with potential CTD area 3.2.S.",
-                    "evidence_ids": [
-                        "GL-002"
-                    ],
-                    "citation": {
-                        "evidence_id": "GL-002",
-                        "quote": "Changes to active substance controls should be assessed for their effect on specifications, analytical procedures, process controls and stability commitments. Potential CTD area: 3.2.S.",
-                        "start": 0,
-                        "end": 185
-                    }
-                },
-                {
-                    "text": "GL-003 says changes to finished product specifications, manufacturing controls or stability protocols should be assessed for CTD area 3.2.P and related summaries.",
-                    "evidence_ids": [
-                        "GL-003"
-                    ],
-                    "citation": {
-                        "evidence_id": "GL-003",
-                        "quote": "Changes to finished product specifications, manufacturing controls or stability protocols should be assessed for CTD area 3.2.P and related summaries.",
-                        "start": 0,
-                        "end": 150
-                    }
-                }
-            ],
-            "required_actions": [
-                {
-                    "text": "The marketing authorisation holder for NovaRelief 20 mg tablets should review the control strategy for the active substance and finished product.",
-                    "evidence_ids": [
-                        "EVT:SYN-1002"
-                    ],
-                    "citation": {
-                        "evidence_id": "EVT:SYN-1002",
-                        "quote": "The marketing authorisation holder for NovaRelief 20 mg tablets should review the control strategy for the active substance and finished product.",
-                        "start": 485,
-                        "end": 630
-                    }
-                }
-            ],
-            "unresolved_items": [
-                "The source says updates \"may\" be required, so whether the dossier needs actual changes depends on the outcome of the company's control strategy and stability protocol review.",
-                "The evidence does not say which specific control strategy elements or stability protocol parameters change, so the extent of the 3.2.S and 3.2.P updates cannot yet be determined.",
-                "Related event SYN-1010 (NovaRelief tablet quality variation) concerns the same product name across multiple strengths with no strength specified; it may bear on this event and should be reviewed alongside it."
-            ],
-            "evidence_ids": [
-                "EVT:SYN-1002",
-                "GL-002",
-                "GL-003"
-            ],
-            "qa": {
-                "passed": true,
-                "attempts": [
-                    {
-                        "attempt": 1,
-                        "passed": true,
-                        "issues": []
-                    }
-                ]
-            }
-        },
-        "reviews": [
-            {
-                "review_id": "tooluse_gtrkqN2SGBmwdS9uO26SN1",
-                "kind": "impact_approval",
-                "decision": "confirm",
-                "reviewer": "Mohit",
-                "response": "Approved, please draft the briefing.",
-                "product_id": null,
-                "reason": "The reviewer explicitly approved the impact assessment and asked for the briefing to be drafted.",
-                "decided_at": "2026-12-20T05:20:52.361719+00:00"
-            }
-        ],
-        "qa_rejections": []
+  "workflow_id": "34febb11-a49b-418f-b63d-9b003dfd4677",
+  "event_id": "SYN-1002",
+  "status": "completed",
+  "current_step": "write_briefing",
+  "pending_review": null,
+  "errors": [],
+  "recovered_errors": [
+    {
+      "node": "tools",
+      "error": "ConnectionError(\"Injected failure in 'assess_impact'; 0 injected failure(s) remaining [attempts=3]\")",
+      "at": "2026-12-20T05:53:20.183151+00:00"
     }
+  ],
+  "checkpoint_id": "1f1fc39c-8767-6efa-8010-4875d572065d",
+  "usage": {
+    "input_tokens": 67749,
+    "output_tokens": 5811,
+    "cache_read_tokens": 27091,
+    "cache_write_tokens": 14906,
+    "cost_usd": 0.2335821,
+    "llm_calls": 15
+  },
+  "trace": [
+    {
+      "node": "model",
+      "kind": "llm",
+      "status": "succeeded",
+      "started_at": "2026-12-20T05:52:57.236257+00:00",
+      "ended_at": "2026-12-20T05:52:59.454995+00:00",
+      "retry_count": 0,
+      "tool_calls": [
+        "validate_event"
+      ],
+      "references": [
+        "validate_event"
+      ],
+      "latency_ms": [
+        839
+      ],
+      "usage": {
+        "input_tokens": 4957,
+        "output_tokens": 66,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 4852,
+        "cost_usd": 0.022704,
+        "llm_calls": 1
+      },
+      "message": null
+    },
+    {
+      "node": "validate_event",
+      "kind": "tool",
+      "status": "succeeded",
+      "started_at": "2026-12-20T05:52:59.457059+00:00",
+      "ended_at": "2026-12-20T05:53:01.511059+00:00",
+      "retry_count": 0,
+      "tool_calls": [],
+      "references": [],
+      "latency_ms": 2054,
+      "usage": {
+        "input_tokens": 1369,
+        "output_tokens": 9,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 1017,
+        "cost_usd": 0.0053705,
+        "llm_calls": 1
+      },
+      "message": "The event passed the deterministic checks. When you call assess_impact, pass validation_status passed and no advisory codes."
+    },
+    {
+      "node": "model",
+      "kind": "llm",
+      "status": "succeeded",
+      "started_at": "2026-12-20T05:53:01.511816+00:00",
+      "ended_at": "2026-12-20T05:53:05.479217+00:00",
+      "retry_count": 0,
+      "tool_calls": [
+        "resolve_product",
+        "retrieve_evidence"
+      ],
+      "references": [
+        "resolve_product",
+        "retrieve_evidence"
+      ],
+      "latency_ms": [
+        1792
+      ],
+      "usage": {
+        "input_tokens": 5666,
+        "output_tokens": 244,
+        "cache_read_tokens": 4852,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.014257200000000001,
+        "llm_calls": 1
+      },
+      "message": null
+    },
+    {
+      "node": "resolve_product",
+      "kind": "tool",
+      "status": "succeeded",
+      "started_at": "2026-12-20T05:53:05.480529+00:00",
+      "ended_at": "2026-12-20T05:53:13.305529+00:00",
+      "retry_count": 0,
+      "tool_calls": [],
+      "references": [
+        "PRD-002",
+        "REG-EU-2044"
+      ],
+      "latency_ms": 7825,
+      "usage": {
+        "input_tokens": 3209,
+        "output_tokens": 542,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 2190,
+        "cost_usd": 0.017313000000000002,
+        "llm_calls": 1
+      },
+      "message": "Product resolution recorded. Call assess_impact once the evidence is recorded as well."
+    },
+    {
+      "node": "retrieve_evidence",
+      "kind": "tool",
+      "status": "succeeded",
+      "started_at": "2026-12-20T05:53:05.480522+00:00",
+      "ended_at": "2026-12-20T05:53:16.856522+00:00",
+      "retry_count": 0,
+      "tool_calls": [],
+      "references": [
+        "SRC:EMA-QA-2026-221",
+        "GL-002",
+        "GL-003",
+        "GL-011",
+        "EVT:SYN-1002"
+      ],
+      "latency_ms": 11376,
+      "usage": {
+        "input_tokens": 2194,
+        "output_tokens": 317,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 819,
+        "cost_usd": 0.0096055,
+        "llm_calls": 1
+      },
+      "message": "Evidence recorded. Cite only these evidence IDs from now on. Call assess_impact once the product resolution is settled."
+    },
+    {
+      "node": "model",
+      "kind": "llm",
+      "status": "succeeded",
+      "started_at": "2026-12-20T05:53:16.857760+00:00",
+      "ended_at": "2026-12-20T05:53:20.182662+00:00",
+      "retry_count": 0,
+      "tool_calls": [
+        "assess_impact"
+      ],
+      "references": [
+        "assess_impact"
+      ],
+      "latency_ms": [
+        1763
+      ],
+      "usage": {
+        "input_tokens": 7059,
+        "output_tokens": 300,
+        "cache_read_tokens": 4852,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.0176032,
+        "llm_calls": 1
+      },
+      "message": null
+    },
+    {
+      "node": "assess_impact",
+      "kind": "tool",
+      "status": "succeeded",
+      "started_at": "2026-12-20T05:53:21.775868+00:00",
+      "ended_at": "2026-12-20T05:53:32.631868+00:00",
+      "retry_count": 3,
+      "tool_calls": [],
+      "references": [
+        "SRC:EMA-QA-2026-221",
+        "EVT:SYN-1002",
+        "GL-002",
+        "GL-003",
+        "GL-011"
+      ],
+      "latency_ms": 10856,
+      "usage": {
+        "input_tokens": 3858,
+        "output_tokens": 859,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 2309,
+        "cost_usd": 0.0220785,
+        "llm_calls": 1
+      },
+      "message": "Impact assessment recorded. It needs human approval: call request_human_review before write_briefing."
+    },
+    {
+      "node": "model",
+      "kind": "llm",
+      "status": "succeeded",
+      "started_at": "2026-12-20T05:53:32.632691+00:00",
+      "ended_at": "2026-12-20T05:53:38.644614+00:00",
+      "retry_count": 0,
+      "tool_calls": [
+        "request_human_review"
+      ],
+      "references": [
+        "request_human_review"
+      ],
+      "latency_ms": [
+        4315
+      ],
+      "usage": {
+        "input_tokens": 8520,
+        "output_tokens": 602,
+        "cache_read_tokens": 4852,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.0235452,
+        "llm_calls": 1
+      },
+      "message": null
+    },
+    {
+      "node": "request_human_review",
+      "kind": "tool",
+      "status": "succeeded",
+      "started_at": "2026-12-20T05:53:38.651723+00:00",
+      "ended_at": "2026-12-20T05:53:40.954723+00:00",
+      "retry_count": 0,
+      "tool_calls": [],
+      "references": [],
+      "latency_ms": 2303,
+      "usage": {
+        "input_tokens": 1441,
+        "output_tokens": 54,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 888,
+        "cost_usd": 0.005642,
+        "llm_calls": 1
+      },
+      "message": "The reviewer approved the impact assessment. Call write_briefing."
+    },
+    {
+      "node": "model",
+      "kind": "llm",
+      "status": "succeeded",
+      "started_at": "2026-12-20T05:53:40.955426+00:00",
+      "ended_at": "2026-12-20T05:53:44.733008+00:00",
+      "retry_count": 0,
+      "tool_calls": [
+        "write_briefing"
+      ],
+      "references": [
+        "write_briefing"
+      ],
+      "latency_ms": [
+        2227
+      ],
+      "usage": {
+        "input_tokens": 9499,
+        "output_tokens": 402,
+        "cache_read_tokens": 4852,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.0235032,
+        "llm_calls": 1
+      },
+      "message": null
+    },
+    {
+      "node": "write_briefing",
+      "kind": "tool",
+      "status": "succeeded",
+      "started_at": "2026-12-20T05:53:44.735946+00:00",
+      "ended_at": "2026-12-20T05:54:09.293946+00:00",
+      "retry_count": 0,
+      "tool_calls": [],
+      "references": [
+        "EVT:SYN-1002",
+        "GL-003"
+      ],
+      "latency_ms": 24558,
+      "usage": {
+        "input_tokens": 9809,
+        "output_tokens": 2256,
+        "cache_read_tokens": 2831,
+        "cache_write_tokens": 2831,
+        "cost_usd": 0.0495386,
+        "llm_calls": 4
+      },
+      "message": "The briefing passed quality review. The workflow is finished."
+    },
+    {
+      "node": "model",
+      "kind": "llm",
+      "status": "succeeded",
+      "started_at": "2026-12-20T05:54:09.294682+00:00",
+      "ended_at": "2026-12-20T05:54:13.174031+00:00",
+      "retry_count": 0,
+      "tool_calls": [],
+      "references": [],
+      "latency_ms": [
+        1383
+      ],
+      "usage": {
+        "input_tokens": 10168,
+        "output_tokens": 160,
+        "cache_read_tokens": 4852,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.0224212,
+        "llm_calls": 1
+      },
+      "message": null
+    }
+  ],
+  "state": {
+    "run_mode": "full",
+    "validation": {
+      "status": "passed",
+      "flags": [],
+      "advisories": [],
+      "review_required": false,
+      "event": {
+        "event_id": "SYN-1002",
+        "source": "EMA",
+        "title": "Updated quality requirements for NovaRelief 20 mg tablets",
+        "publication_date": "2026-09-18",
+        "effective_date": "2027-03-01",
+        "document_type": "guideline_update",
+        "status": "final",
+        "url": "https://example.invalid/ema/novarelief-quality",
+        "summary": "Product-specific quality update concerning control strategy and stability commitments for NovaRelief 20 mg tablets.",
+        "full_text": "The marketing authorisation holder for NovaRelief 20 mg tablets should review the control strategy for the active substance and finished product. The update clarifies stability protocol expectations and may require updates to CTD quality sections 3.2.S and 3.2.P.",
+        "products_mentioned": [
+          "NovaRelief"
+        ],
+        "active_ingredients": [
+          "novarelide"
+        ],
+        "strength": "20 mg",
+        "dosage_form": "tablet",
+        "therapeutic_area": "pain_management",
+        "regulatory_domains": [
+          "quality",
+          "CMC"
+        ],
+        "extraction_confidence": 0.94,
+        "source_reference": "EMA-QA-2026-221"
+      }
+    },
+    "product_resolution": {
+      "status": "matched",
+      "selected_product_id": "PRD-002",
+      "confidence": 0.95,
+      "confirmed_by_reviewer": false,
+      "rationale": "The event states brand name, active ingredient, strength, dosage form and therapeutic area, and only PRD-002 (NovaRelief 20 mg tablet) is consistent with all of them. PRD-001 shares brand and ingredient but is a 10 mg strength, which conflicts with the stated 20 mg. Of PRD-002's registrations, only the active EMA registration falls within the EMA event's scope.",
+      "candidates": [
+        {
+          "product_id": "PRD-002",
+          "brand_name": "NovaRelief",
+          "strength": "20 mg",
+          "disposition": "selected",
+          "matched_attributes": [
+            "brand_name",
+            "active_ingredient",
+            "strength",
+            "dosage_form",
+            "therapeutic_area"
+          ],
+          "mismatched_attributes": [],
+          "unstated_attributes": [],
+          "rationale": "Brand, active ingredient, 20 mg strength, tablet form and pain management area all match the event."
+        },
+        {
+          "product_id": "PRD-001",
+          "brand_name": "NovaRelief",
+          "strength": "10 mg",
+          "disposition": "rejected",
+          "matched_attributes": [
+            "brand_name",
+            "active_ingredient",
+            "dosage_form",
+            "therapeutic_area"
+          ],
+          "mismatched_attributes": [
+            "strength"
+          ],
+          "unstated_attributes": [],
+          "rationale": "Brand, ingredient, form and area match, but the product is 10 mg while the event states 20 mg."
+        }
+      ],
+      "registrations": [
+        {
+          "registration_id": "REG-AU-1001",
+          "product_id": "PRD-002",
+          "market": "AU",
+          "authority": "TGA",
+          "registration_status": "active",
+          "in_event_scope": false,
+          "scope_reason": "Registration is active but issued by the TGA, not the event's issuing authority EMA."
+        },
+        {
+          "registration_id": "REG-EU-2044",
+          "product_id": "PRD-002",
+          "market": "EU",
+          "authority": "EMA",
+          "registration_status": "active",
+          "in_event_scope": true,
+          "scope_reason": "Registration is active and issued by EMA, the event's issuing authority."
+        }
+      ]
+    },
+    "guideline_retrieval": {
+      "queries": [
+        "stability protocol expectations for finished product and active substance, CTD 3.2.P and 3.2.S",
+        "control strategy quality CMC change for drug substance and drug product tablets",
+        "variation to marketing authorisation quality dossier update after guideline change"
+      ],
+      "eligible_ids": [
+        "GL-002",
+        "GL-003",
+        "GL-009",
+        "GL-011",
+        "GL-012",
+        "GL-013",
+        "GL-015"
+      ],
+      "candidate_ids": [
+        "GL-011",
+        "GL-002",
+        "GL-003",
+        "GL-009",
+        "GL-013",
+        "GL-012",
+        "SRC:EMA-QA-2026-221"
+      ],
+      "excluded": [
+        {
+          "evidence_id": "GL-004",
+          "reason": "authority FDA differs from the event source EMA"
+        },
+        {
+          "evidence_id": "GL-005",
+          "reason": "authority FDA differs from the event source EMA"
+        },
+        {
+          "evidence_id": "GL-007",
+          "reason": "authority FDA differs from the event source EMA"
+        },
+        {
+          "evidence_id": "GL-009",
+          "reason": "eligible and retrieved but not chosen as relevant"
+        },
+        {
+          "evidence_id": "GL-012",
+          "reason": "eligible and retrieved but not chosen as relevant"
+        },
+        {
+          "evidence_id": "GL-013",
+          "reason": "eligible and retrieved but not chosen as relevant"
+        },
+        {
+          "evidence_id": "GL-015",
+          "reason": "eligible but not returned by any query"
+        }
+      ],
+      "items": [
+        {
+          "evidence_id": "SRC:EMA-QA-2026-221",
+          "source_type": "source_document",
+          "title": "Source document EMA-QA-2026-221",
+          "authority": "EMA",
+          "status": "final",
+          "source_reference": "EMA-QA-2026-221",
+          "excerpt": "NovaRelief 20 mg tablets: review active substance and finished product control strategy. Clarifies stability protocol expectations. Potential CTD sections 3.2.S and 3.2.P.",
+          "relevance": "The original EMA source document states the control strategy review, the stability protocol clarification and the potential 3.2.S and 3.2.P impact for NovaRelief 20 mg tablets.",
+          "retrieval_score": null
+        },
+        {
+          "evidence_id": "GL-002",
+          "source_type": "guideline",
+          "title": "Active substance control strategy",
+          "authority": "EMA",
+          "status": "final",
+          "source_reference": null,
+          "excerpt": "Changes to active substance controls should be assessed for their effect on specifications, analytical procedures, process controls and stability commitments. Potential CTD area: 3.2.S.",
+          "relevance": "It covers assessing active substance control changes for effects on specifications, process controls and stability commitments, mapping to CTD 3.2.S, as the event requires.",
+          "retrieval_score": 1.0
+        },
+        {
+          "evidence_id": "GL-003",
+          "source_type": "guideline",
+          "title": "Finished product specifications",
+          "authority": "EMA",
+          "status": "final",
+          "source_reference": null,
+          "excerpt": "Changes to finished product specifications, manufacturing controls or stability protocols should be assessed for CTD area 3.2.P and related summaries.",
+          "relevance": "It covers assessing finished product specifications, manufacturing controls and stability protocols for CTD 3.2.P, matching the event's stability protocol clarification.",
+          "retrieval_score": 0.9708
+        },
+        {
+          "evidence_id": "GL-011",
+          "source_type": "guideline",
+          "title": "CTD quality module mapping",
+          "authority": "Internal",
+          "status": "final",
+          "source_reference": null,
+          "excerpt": "Active substance changes generally map to 3.2.S; finished product changes generally map to 3.2.P. Mapping requires evidence and must include rationale and confidence.",
+          "relevance": "It sets the mapping of active substance changes to 3.2.S and finished product changes to 3.2.P, with rationale and confidence, which is needed to map this event to the dossier.",
+          "retrieval_score": 1.0
+        },
+        {
+          "evidence_id": "EVT:SYN-1002",
+          "source_type": "event_record",
+          "title": "Event record SYN-1002",
+          "authority": "EMA",
+          "status": "final",
+          "source_reference": null,
+          "excerpt": "Title: Updated quality requirements for NovaRelief 20 mg tablets\nIssued by: EMA | Reference: EMA-QA-2026-221 | Document type: guideline_update\nStatus: final | Publication date: 2026-09-18 | Effective date: 2027-03-01\nProducts mentioned: NovaRelief | Active ingredients: novarelide | Strength: 20 mg | Dosage form: tablet\nRegulatory domains: quality, CMC\nSummary: Product-specific quality update concerning control strategy and stability commitments for NovaRelief 20 mg tablets.\nText: The marketing authorisation holder for NovaRelief 20 mg tablets should review the control strategy for the active substance and finished product. The update clarifies stability protocol expectations and may require updates to CTD quality sections 3.2.S and 3.2.P.",
+          "relevance": "The validated event record under assessment",
+          "retrieval_score": null
+        }
+      ],
+      "guideline_passages": 3,
+      "below_minimum": false
+    },
+    "impact_assessment": {
+      "impact_level": "medium",
+      "impact_type": "potential",
+      "domains": [
+        "quality",
+        "CMC"
+      ],
+      "affected_product_ids": [
+        "PRD-002"
+      ],
+      "affected_registration_ids": [
+        "REG-EU-2044"
+      ],
+      "ctd_sections": [
+        {
+          "section": "3.2.S",
+          "rationale": "The update asks the marketing authorisation holder to review the active substance control strategy and states that updates to CTD section 3.2.S may be required; active substance control changes map to 3.2.S.",
+          "confidence": 0.8,
+          "evidence_ids": [
+            "SRC:EMA-QA-2026-221",
+            "GL-002",
+            "GL-011"
+          ]
+        },
+        {
+          "section": "3.2.P",
+          "rationale": "The update asks for review of the finished product control strategy and clarifies stability protocol expectations, stating that updates to CTD section 3.2.P may be required; finished product and stability protocol changes map to 3.2.P.",
+          "confidence": 0.8,
+          "evidence_ids": [
+            "SRC:EMA-QA-2026-221",
+            "GL-003",
+            "GL-011"
+          ]
+        }
+      ],
+      "rationale": "The event is final and product-specific, and the product is matched (PRD-002) with registration REG-EU-2044 in scope, so a product-specific dossier change is likely and the level is medium. The source uses permissive wording (should review, may require updates to 3.2.S and 3.2.P) rather than stating a mandatory requirement, so the impact is potential rather than confirmed. Only 3.2.S and 3.2.P are supported by the evidence.",
+      "confidence": 0.75,
+      "recommended_actions": [
+        "Review the active substance (novarelide) and finished product control strategy for NovaRelief 20 mg tablets against the updated EMA expectations ahead of the 2027-03-01 effective date.",
+        "Assess the current stability protocol and stability commitments against the clarified expectations and identify any gaps.",
+        "Determine whether specifications, analytical procedures and process controls need changes, and prepare updates to CTD sections 3.2.S and 3.2.P for registration REG-EU-2044 if gaps are found."
+      ],
+      "unresolved": [
+        "The source says the update 'may require' dossier updates, so whether changes to 3.2.S and 3.2.P are actually needed depends on the outcome of the control strategy and stability protocol review.",
+        "The event does not specify the exact stability protocol changes expected, so the scope of any update is unclear.",
+        "Related event SYN-1010 (NovaRelief tablet quality variation) involves the same product name and may bear on this event, but its strength is unspecified and it cannot be used as evidence."
+      ],
+      "related_events": [
+        "SYN-1010"
+      ],
+      "evidence_ids": [
+        "SRC:EMA-QA-2026-221",
+        "EVT:SYN-1002",
+        "GL-002",
+        "GL-003",
+        "GL-011"
+      ],
+      "approval_required": true
+    },
+    "scribe_draft": {
+      "status": "drafted",
+      "banner": null,
+      "summary": "EMA's final update on NovaRelief 20 mg tablets may require updates to CTD quality sections 3.2.S and 3.2.P, covering control strategy and stability commitments.",
+      "summary_evidence_ids": [
+        "EVT:SYN-1002"
+      ],
+      "summary_citation": {
+        "evidence_id": "EVT:SYN-1002",
+        "quote": "The update clarifies stability protocol expectations and may require updates to CTD quality sections 3.2.S and 3.2.P.",
+        "start": 631,
+        "end": 748
+      },
+      "statements": [
+        {
+          "text": "The update is a guideline update issued by EMA under reference EMA-QA-2026-221.",
+          "evidence_ids": [
+            "EVT:SYN-1002"
+          ],
+          "citation": {
+            "evidence_id": "EVT:SYN-1002",
+            "quote": "Issued by: EMA | Reference: EMA-QA-2026-221 | Document type: guideline_update",
+            "start": 65,
+            "end": 142
+          }
+        },
+        {
+          "text": "It is titled \"Updated quality requirements for NovaRelief 20 mg tablets\".",
+          "evidence_ids": [
+            "EVT:SYN-1002"
+          ],
+          "citation": {
+            "evidence_id": "EVT:SYN-1002",
+            "quote": "Title: Updated quality requirements for NovaRelief 20 mg tablets",
+            "start": 0,
+            "end": 64
+          }
+        },
+        {
+          "text": "Its status is final, with a publication date of 2026-09-18 and an effective date of 2027-03-01.",
+          "evidence_ids": [
+            "EVT:SYN-1002"
+          ],
+          "citation": {
+            "evidence_id": "EVT:SYN-1002",
+            "quote": "Status: final | Publication date: 2026-09-18 | Effective date: 2027-03-01",
+            "start": 143,
+            "end": 216
+          }
+        },
+        {
+          "text": "The update clarifies stability protocol expectations and may require updates to CTD quality sections 3.2.S and 3.2.P.",
+          "evidence_ids": [
+            "EVT:SYN-1002"
+          ],
+          "citation": {
+            "evidence_id": "EVT:SYN-1002",
+            "quote": "The update clarifies stability protocol expectations and may require updates to CTD quality sections 3.2.S and 3.2.P.",
+            "start": 631,
+            "end": 748
+          }
+        },
+        {
+          "text": "GL-003 says changes to finished product specifications, manufacturing controls or stability protocols should be assessed for CTD area 3.2.P.",
+          "evidence_ids": [
+            "GL-003"
+          ],
+          "citation": {
+            "evidence_id": "GL-003",
+            "quote": "Changes to finished product specifications, manufacturing controls or stability protocols should be assessed for CTD area 3.2.P and related summaries.",
+            "start": 0,
+            "end": 150
+          }
+        }
+      ],
+      "required_actions": [
+        {
+          "text": "The marketing authorisation holder for NovaRelief 20 mg tablets should review the control strategy for the active substance and finished product.",
+          "evidence_ids": [
+            "EVT:SYN-1002"
+          ],
+          "citation": {
+            "evidence_id": "EVT:SYN-1002",
+            "quote": "The marketing authorisation holder for NovaRelief 20 mg tablets should review the control strategy for the active substance and finished product.",
+            "start": 485,
+            "end": 630
+          }
+        }
+      ],
+      "unresolved_items": [
+        "The source says the update 'may require' dossier updates, so whether changes to 3.2.S and 3.2.P are actually needed depends on the outcome of the control strategy and stability protocol review.",
+        "The event does not specify the exact stability protocol changes expected, so the scope of any update is unclear.",
+        "Related event SYN-1010 (NovaRelief tablet quality variation) involves the same product name and may bear on this event, but its strength is unspecified and it cannot be used as evidence."
+      ],
+      "evidence_ids": [
+        "EVT:SYN-1002",
+        "GL-003"
+      ],
+      "qa": {
+        "passed": true,
+        "attempts": [
+          {
+            "attempt": 1,
+            "passed": false,
+            "issues": [
+              {
+                "code": "claim_unsupported",
+                "message": "S1: The reference EMA-QA-2026-221 is not inside the supporting quote, which contains only the title.",
+                "reference": "S1",
+                "claim_text": "The EMA guideline update, reference EMA-QA-2026-221, is titled \"Updated quality requirements for NovaRelief 20 mg tablets\".",
+                "supporting_quote": "Title: Updated quality requirements for NovaRelief 20 mg tablets"
+              }
+            ]
+          },
+          {
+            "attempt": 2,
+            "passed": true,
+            "issues": []
+          }
+        ]
+      }
+    },
+    "reviews": [
+      {
+        "review_id": "tooluse_xGnKjaqrKW6JHMJ7YUUWCY",
+        "kind": "impact_approval",
+        "decision": "confirm",
+        "reviewer": "demo.reviewer",
+        "response": "Approved, draft the briefing.",
+        "product_id": null,
+        "reason": "The reviewer explicitly approved the impact assessment and asked for the briefing to be drafted.",
+        "decided_at": "2026-12-20T05:53:40.954578+00:00"
+      }
+    ],
+    "qa_rejections": [
+      {
+        "attempt": 1,
+        "passed": false,
+        "issues": [
+          {
+            "code": "claim_unsupported",
+            "message": "S1: The reference EMA-QA-2026-221 is not inside the supporting quote, which contains only the title.",
+            "reference": "S1",
+            "claim_text": "The EMA guideline update, reference EMA-QA-2026-221, is titled \"Updated quality requirements for NovaRelief 20 mg tablets\".",
+            "supporting_quote": "Title: Updated quality requirements for NovaRelief 20 mg tablets"
+          }
+        ]
+      }
+    ]
+  }
 }

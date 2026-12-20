@@ -86,7 +86,7 @@ async def main() -> None:
             f"   status: {view['status']}, briefing {view['state']['scribe_draft']['status']}"
         )
         print(
-            "   tool steps (each ran to success once; retry_count counts failed runs before it):"
+            "   tool steps (each ran to success once; retry_count counts the failed attempts before it):"
         )
         for entry in tools:
             print(

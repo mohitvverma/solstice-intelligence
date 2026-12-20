@@ -12,6 +12,7 @@ def client(tmp_path_factory):
     db_dir = tmp_path_factory.mktemp("db")
     os.environ["REFERENCE_DB_PATH"] = str(db_dir / "reference.sqlite")
     os.environ["CHECKPOINT_DB_PATH"] = str(db_dir / "checkpoints.sqlite")
+    os.environ["LLM_REPLAY_MODE"] = "replay"
     from main import app
 
     with TestClient(app) as test_client:

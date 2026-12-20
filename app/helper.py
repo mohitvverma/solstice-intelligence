@@ -1,4 +1,6 @@
 import json
+import time
+from datetime import UTC, datetime
 from typing import Any, Callable
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -9,6 +11,30 @@ from app.core.llm import get_chat_model
 from app.core.settings import config_settings
 from app.core.token_handler import UsageTotals
 from app.prompts.agent_prompts import CORRECTION_PROMPT
+
+
+def tool_error_content(
+    tool: str,
+    thread_id: str,
+    started: float,
+    message: str,
+    usage: dict[str, Any] | None,
+) -> str:
+    return json.dumps(
+        {
+            "success": False,
+            "message": message,
+            "data": None,
+            "metadata": {
+                "tool": tool,
+                "thread_id": thread_id,
+                "execution_time_ms": int((time.monotonic() - started) * 1000),
+                "ended_at": datetime.now(UTC).isoformat(),
+                "workflow_finished": False,
+                "usage": usage,
+            },
+        }
+    )
 
 
 async def generate_checked[AnswerT: BaseModel](

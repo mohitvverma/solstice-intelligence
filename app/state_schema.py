@@ -82,6 +82,8 @@ class GuidelineRetrieval(TypedDict):
     candidate_ids: list[str]
     excluded: list[EvidenceExclusion]
     items: list[EvidenceItem]
+    guideline_passages: int
+    below_minimum: bool
 
 
 class CtdSectionMapping(TypedDict):
